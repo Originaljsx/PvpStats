@@ -1,12 +1,12 @@
 {
   "Author": "SaMo",
   "Name": "PvP Tracker (dev fork)",
-  "Punchline": "PvP match history and stats tracker. Development fork with shield and knockout tracking.",
+  "Punchline": "PvP match history and stats tracker. Development fork with replays, shield and knockout tracking.",
   "Description": "Record, browse and filter your Crystalline Conflict, Frontline and Rival Wings match history, view match scoreboards and view aggregated statistics like win rate and average damage dealt per match.",
   "InternalName": "PvpStats",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Total Shielding and Effective Shielding in the CC match scoreboard.\n* MP and Guard availability on knockouts in the CC timeline.",
+  "Changelog": "* Replay tab in the CC match details: the match played back top-down on the map (recorded from now on).\n* Total Shielding and Effective Shielding in the CC match scoreboard.\n* MP and Guard availability on knockouts in the CC timeline.",
   "Tags": [
     "pvp",
     "statistics"
