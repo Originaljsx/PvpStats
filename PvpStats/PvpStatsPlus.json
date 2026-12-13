@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: defensive cooldowns (Guardian, the Warden's Paean, Heart of Corundum, Chiten...) and crowd control (stuns, silences, draw-ins, knockbacks) now show alongside limit breaks. Bind/Heavy and Guard/Purify can be turned on under Filters.\n* Scoreboard: new Damage Mitigated column, the damage a player's reductions prevented on anyone (Guard, Chiten, Phalanx, Horrid Roar...), with a per-status breakdown on hover.",
+  "Changelog": "* Timeline: crowd control rows are now off by default. Turn them on under Filters > Crowd Control.\n* Timeline: defensive cooldowns show alongside limit breaks; Bind/Heavy and Guard/Purify are also under Filters.\n* Scoreboard: Damage Mitigated column with a per-status breakdown on hover.",
   "Tags": [
     "pvp",
     "statistics"
