@@ -19,17 +19,17 @@ using System.Threading.Tasks;
 namespace PvpStats;
 
 public sealed class Plugin : IDalamudPlugin {
-    public string Name => "PvpStats";
+    public string Name => "PvpStatsPlus";
 
     internal const string DatabaseName = "data.db";
 
-    private const string SplashCommandName = "/pvpstats";
-    private const string CCStatsCommandName = "/ccstats";
-    private const string FLStatsCommandName = "/flstats";
-    private const string RWStatsCommandName = "/rwstats";
-    private const string DebugCommandName = "/pvpstatsdebug";
-    private const string ConfigCommandName = "/pvpstatsconfig";
-    private const string LastMatchCommandName = "/lastmatch";
+    private const string SplashCommandName = "/pvpplus";
+    private const string CCStatsCommandName = "/ccplus";
+    private const string FLStatsCommandName = "/flplus";
+    private const string RWStatsCommandName = "/rwplus";
+    private const string DebugCommandName = "/pvpplusdebug";
+    private const string ConfigCommandName = "/pvpplusconfig";
+    private const string LastMatchCommandName = "/lastmatchplus";
 
     internal static IPluginLog Log2;
 
@@ -114,6 +114,12 @@ public sealed class Plugin : IDalamudPlugin {
             TextureProvider = textureProvider;
             InteropProvider = interopProvider;
             SigScanner = sigScanner;
+
+            try {
+                ImportFromOfficialPlugin();
+            } catch(Exception e) {
+                Log.Error(e, "Could not copy data from the official PvP Tracker.");
+            }
 
             try {
                 Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
@@ -210,6 +216,47 @@ public sealed class Plugin : IDalamudPlugin {
         GameState?.Dispose();
 
         Configuration?.Save();
+    }
+
+    /// <summary>
+    /// This fork keeps its own settings and match database so it can never
+    /// damage the official plugin's. The first time it runs it starts from a
+    /// copy of them, so existing match history is all there.
+    /// </summary>
+    private void ImportFromOfficialPlugin() {
+        const string officialName = "PvpStats";
+        var ownDirectory = PluginInterface.GetPluginConfigDirectory();
+        var configRoot = System.IO.Directory.GetParent(ownDirectory)?.FullName;
+        if(configRoot == null) return;
+        var officialDirectory = System.IO.Path.Combine(configRoot, officialName);
+
+        var ownDatabase = System.IO.Path.Combine(ownDirectory, DatabaseName);
+        var officialDatabase = System.IO.Path.Combine(officialDirectory, DatabaseName);
+        if(!System.IO.File.Exists(ownDatabase) && System.IO.File.Exists(officialDatabase)) {
+            //the official plugin may have its database open right now
+            static void Copy(string from, string to) {
+                using var source = new System.IO.FileStream(from, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete);
+                using var target = new System.IO.FileStream(to + ".importing", System.IO.FileMode.Create, System.IO.FileAccess.Write);
+                source.CopyTo(target);
+            }
+            var officialLog = System.IO.Path.Combine(officialDirectory, "data-log.db");
+            var ownLog = System.IO.Path.Combine(ownDirectory, "data-log.db");
+            Copy(officialDatabase, ownDatabase);
+            if(System.IO.File.Exists(officialLog)) Copy(officialLog, ownLog);
+            System.IO.File.Move(ownDatabase + ".importing", ownDatabase);
+            if(System.IO.File.Exists(ownLog + ".importing")) System.IO.File.Move(ownLog + ".importing", ownLog, true);
+            Log.Information("Copied the match database from the official PvP Tracker.");
+        }
+
+        var ownConfig = PluginInterface.ConfigFile.FullName;
+        var officialConfig = System.IO.Path.Combine(configRoot, $"{officialName}.json");
+        if(!System.IO.File.Exists(ownConfig) && System.IO.File.Exists(officialConfig)) {
+            //settings are saved with the assembly's name in them
+            var text = System.IO.File.ReadAllText(officialConfig);
+            text = System.Text.RegularExpressions.Regex.Replace(text, $@", {officialName}(?=[""\]])", $", {PluginInterface.InternalName}");
+            System.IO.File.WriteAllText(ownConfig, text);
+            Log.Information("Copied settings from the official PvP Tracker.");
+        }
     }
 
     private void OnSplashCommand(string command, string args) {
