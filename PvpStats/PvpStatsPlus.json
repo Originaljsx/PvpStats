@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Now a separate plugin (PvP Tracker Plus): installs next to the official PvP Tracker, with its own database copied from it on first run.\n* Commands are /pvpplus, /ccplus, /flplus, /rwplus, /pvpplusconfig, /lastmatchplus.\n* Replay tab in the CC match details.\n* Total Shielding and Effective Shielding in the CC match scoreboard.\n* MP and Guard availability on knockouts in the CC timeline.",
+  "Changelog": "* Replay: crystal progress gauge, the whole arena with zoom (scroll) and pan (drag), a roster with live HP/MP, click to select and follow a player, and knockout marks on the time bar.\n* Wider scoreboard window so both shielding columns show.",
   "Tags": [
     "pvp",
     "statistics"
