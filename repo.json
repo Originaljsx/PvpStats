@@ -1,0 +1,31 @@
+[
+  {
+    "Author": "SaMo",
+    "Name": "PvP Tracker (dev fork)",
+    "InternalName": "PvpStats",
+    "AssemblyVersion": "2.7.1.101",
+    "Description": "Record, browse and filter your Crystalline Conflict, Frontline and Rival Wings match history, view match scoreboards and view aggregated statistics like win rate and average damage dealt per match.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/Originaljsx/PvpStats",
+    "Tags": [
+      "pvp",
+      "statistics"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "IconUrl": "https://raw.githubusercontent.com/wrath16/PvpStats/master/images/icon.png",
+    "Punchline": "PvP match history and stats tracker. Development fork with shield and knockout tracking.",
+    "Changelog": "* Total Shielding and Effective Shielding in the CC match scoreboard.\n* MP and Guard availability on knockouts in the CC timeline.",
+    "AcceptsFeedback": true,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadCount": 0,
+    "LastUpdate": 1797126431,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.101/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.101/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.101/latest.zip"
+  }
+]
