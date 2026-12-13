@@ -2,11 +2,11 @@
   "Author": "SaMo",
   "Name": "PvP Tracker Plus",
   "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-  "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
+  "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: crystal progress gauge, the whole arena with zoom (scroll) and pan (drag), a roster with live HP/MP, click to select and follow a player, and knockout marks on the time bar.\n* Wider scoreboard window so both shielding columns show.",
+  "Changelog": "* Timeline: defensive cooldowns (Guardian, the Warden's Paean, Heart of Corundum, Chiten...) and crowd control (stuns, silences, draw-ins, knockbacks) now show alongside limit breaks. Bind/Heavy and Guard/Purify can be turned on under Filters.\n* Scoreboard: new Damage Mitigated column, the damage a player's reductions prevented on anyone (Guard, Chiten, Phalanx, Horrid Roar...), with a per-status breakdown on hover.",
   "Tags": [
     "pvp",
     "statistics"
