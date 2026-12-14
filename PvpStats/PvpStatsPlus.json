@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Shields: a Tempera Coat swapped for Tempera Grassa is no longer counted as absorbed damage, and the Grassa that follows is credited properly.\n* Scoreboard: new \"Shields in mitigated\" checkbox. Untick it to leave damage absorbed by barriers out of Damage Mitigated (matches recorded from this version on).",
+  "Changelog": "* Scoreboard: the checkbox next to \"Show team totals\" is now \"Guard in mitigated\". Untick it to leave what Guard prevented out of Damage Mitigated. It works on old matches too. (It replaces \"Shields in mitigated\" from the last build, which was not what was wanted.)",
   "Tags": [
     "pvp",
     "statistics"

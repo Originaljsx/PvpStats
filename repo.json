@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.7.1.109",
+    "AssemblyVersion": "2.7.1.110",
     "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/wrath16/PvpStats/master/images/icon.png",
     "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-    "Changelog": "* Shields: a Tempera Coat swapped for Tempera Grassa is no longer counted as absorbed damage, and the Grassa that follows is credited properly.\n* Scoreboard: new \"Shields in mitigated\" checkbox. Untick it to leave damage absorbed by barriers out of Damage Mitigated (matches recorded from this version on).",
+    "Changelog": "* Scoreboard: the checkbox next to \"Show team totals\" is now \"Guard in mitigated\". Untick it to leave what Guard prevented out of Damage Mitigated. It works on old matches too. (It replaces \"Shields in mitigated\" from the last build, which was not what was wanted.)",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1797225099,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.109/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.109/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.109/latest.zip"
+    "LastUpdate": 1797225461,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.110/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.110/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.110/latest.zip"
   }
 ]
