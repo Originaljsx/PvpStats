@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.7.1.107",
+    "AssemblyVersion": "2.7.1.108",
     "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/wrath16/PvpStats/master/images/icon.png",
     "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-    "Changelog": "* Timeline: crowd control rows are now off by default. Turn them on under Filters > Crowd Control.\n* Timeline: defensive cooldowns show alongside limit breaks; Bind/Heavy and Guard/Purify are also under Filters.\n* Scoreboard: Damage Mitigated column with a per-status breakdown on hover.",
+    "Changelog": "* Timeline: new \"MP and Guard\" checkbox at the top to hide the MP and Guard text on knockouts. It is saved with your settings.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1797142169,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.107/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.107/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.107/latest.zip"
+    "LastUpdate": 1797206534,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.108/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.108/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.108/latest.zip"
   }
 ]
