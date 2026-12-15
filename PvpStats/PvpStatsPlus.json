@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: hover a player's HP Restored to see which actions and statuses it came from. New checkbox \"Recuperate in HP Restored\": untick it to leave Recuperate out. Matches played from this version on.",
+  "Changelog": "* Scoreboard: unticking \"Recuperate in HP Restored\" now also leaves out Standard-issue Elixir.",
   "Tags": [
     "pvp",
     "statistics"
