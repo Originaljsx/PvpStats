@@ -60,6 +60,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
     private readonly List<MitigationData.Share> _mitigationShares = [];
     //action -> damage and hits seen this match, for actions the typical damage table lacks
     private readonly Dictionary<uint, (double Damage, int Hits)> _seenDamage = [];
+    private (uint Target, DateTime Time, int Amount) _lastDamageTick;
 
     //replay
     private const uint TacticalCrystalNameId = 11350;
@@ -206,6 +207,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 _currentMatchTimeline.PlayerMitigationAnalytics = new();
                 _currentMatchTimeline.PlayerHealingAnalytics = new();
                 _seenDamage.Clear();
+                _lastDamageTick = default;
                 _currentMatchTimeline.PlayerTargetedStatusAnalytics = new();
                 _currentMatchTimeline.NameIdTargetedStatusAnalytics = new();
             }
@@ -506,9 +508,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
                                 actionAnalytics.Heal += amount;
                             }
                             if(isReflected && amount == HealingData.SacredClaimHeal && HasStatus(target, HealingData.SacredClaim)) {
-                                AddHealing(target.EntityId, HealingData.SacredClaim + HealingData.StatusOffset, amount);
+                                AddHealing(target.EntityId, HealingData.SacredClaim + HealingData.StatusOffset, amount, MissingHP(actor));
                             } else {
-                                AddHealing(casterEntityId, actionId, amount);
+                                AddHealing(casterEntityId, actionId, amount, MissingHP(isReflected ? actor : target));
                             }
                             break;
                         case ActionEffectType.MpGain:
@@ -662,11 +664,20 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 Plugin.Log2.Debug($"{source?.Name} to {target?.Name} {effect} {status.Name} {amount}");
             }
 
+            if(enum1 == 0x3 && amount > 0 && target != null) {
+                _lastDamageTick = (target.EntityId, DateTime.UtcNow, amount);
+            }
             if(enum1 == 0x4 && amount > 0) {
+                double missing = MissingHP(target);
+                //a damage tick lands together with the heal tick, and first
+                if(target != null && target.EntityId == _lastDamageTick.Target && target is ICharacter { CurrentHp: > 0 }
+                    && (DateTime.UtcNow - _lastDamageTick.Time).TotalMilliseconds < 50) {
+                    missing += _lastDamageTick.Amount;
+                }
                 if(statusId == 0) {
-                    AddTickHealing(target, amount);
+                    AddTickHealing(target, amount, missing);
                 } else if(statusId != HealingData.SoleSurvivor) {
-                    AddHealing(sourceEntityId, statusId + HealingData.StatusOffset, amount);
+                    AddHealing(sourceEntityId, statusId + HealingData.StatusOffset, amount, missing);
                 }
             }
 
@@ -1118,8 +1129,14 @@ internal class CrystallineConflictMatchManager : IDisposable {
         return false;
     }
 
+    //what a heal landing now could restore; the game has not applied it to the character yet
+    private static double MissingHP(IGameObject? obj) {
+        if(obj is not ICharacter chara || chara.CurrentHp == 0) return 0;
+        return Math.Max(0, (double)chara.MaxHp - chara.CurrentHp);
+    }
+
     //HP restored by an action or status, for the player it counts for on the scoreboard
-    private void AddHealing(uint sourceEntityId, uint sourceKey, double amount) {
+    private void AddHealing(uint sourceEntityId, uint sourceKey, double amount, double missing) {
         var healing = _currentMatchTimeline?.PlayerHealingAnalytics;
         if(healing == null || _scoreboardPayloadReceived || amount <= 0) {
             return;
@@ -1133,10 +1150,12 @@ internal class CrystallineConflictMatchManager : IDisposable {
         }
         analytics.Healed += amount;
         analytics.Sources[sourceKey] = analytics.Sources.GetValueOrDefault(sourceKey) + amount;
+        analytics.EffectiveSources ??= [];
+        analytics.EffectiveSources[sourceKey] = analytics.EffectiveSources.GetValueOrDefault(sourceKey) + Math.Min(amount, missing);
     }
 
     //the shared heal-over-time tick has no source, so it is split between the statuses that cause it
-    private void AddTickHealing(IGameObject? target, double amount) {
+    private void AddTickHealing(IGameObject? target, double amount, double missing) {
         if(_currentMatchTimeline?.PlayerHealingAnalytics == null || target is not IBattleChara chara) {
             return;
         }
@@ -1149,7 +1168,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         }
         foreach(var status in chara.StatusList) {
             if(HealingData.Ticks.TryGetValue(status.StatusId, out double usual)) {
-                AddHealing(status.SourceId, status.StatusId + HealingData.StatusOffset, amount * usual / weight);
+                AddHealing(status.SourceId, status.StatusId + HealingData.StatusOffset, amount * usual / weight, missing * usual / weight);
             }
         }
     }
