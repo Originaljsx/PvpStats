@@ -52,7 +52,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
     private readonly HashSet<uint> _barrierStatuses;
     private readonly ShieldTracker _shieldTracker;
     //entity id -> alias, as players can leave the object table
-    private Dictionary<uint, string> _shieldAliases = [];
+    private Dictionary<uint, string> _playerAliases = [];
     private DateTime _lastShieldUpdate = DateTime.UtcNow;
     private bool _gatesOpen;
     private readonly List<MitigationData.StatusOn> _targetMitigation = [];
@@ -218,7 +218,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             _lastEventTimer = -1f;
             _scoreboardPayloadReceived = false;
             _shieldTracker.Reset();
-            _shieldAliases = [];
+            _playerAliases = [];
             _gatesOpen = false;
             _replayRecorder = (_plugin.Configuration.EnableReplayCC ?? true) ? new(DateTime.UtcNow) : null;
             if(_replayRecorder != null) _currentMatchTimeline ??= new();
@@ -1009,7 +1009,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
 
     private ShieldAnalytics? GetShieldAnalytics(uint entityId) {
         var shields = _currentMatchTimeline?.PlayerShieldAnalytics;
-        if(shields == null || !_shieldAliases.TryGetValue(entityId, out var alias)) {
+        if(shields == null || !_playerAliases.TryGetValue(entityId, out var alias)) {
             return null;
         }
         if(!shields.TryGetValue(alias, out var analytics)) {
@@ -1074,10 +1074,10 @@ internal class CrystallineConflictMatchManager : IDisposable {
     }
 
     private uint ResolvePlayerSource(uint source) {
-        if(_shieldAliases.ContainsKey(source)) return source;
+        if(_playerAliases.ContainsKey(source)) return source;
         //a pet's or turret's effect belongs to its owner
         uint owner = _plugin.ObjectTable.SearchByEntityId(source)?.OwnerId ?? 0;
-        return _shieldAliases.ContainsKey(owner) ? owner : 0;
+        return _playerAliases.ContainsKey(owner) ? owner : 0;
     }
 
     private void ReadMitigationStatuses(IBattleChara chara, List<MitigationData.StatusOn> statuses) {
@@ -1093,7 +1093,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         var mitigation = _currentMatchTimeline?.PlayerMitigationAnalytics;
         if(mitigation == null) return;
         foreach(var share in shares) {
-            if(!_shieldAliases.TryGetValue(share.Source, out var alias)) continue;
+            if(!_playerAliases.TryGetValue(share.Source, out var alias)) continue;
             if(!mitigation.TryGetValue(alias, out var analytics)) {
                 analytics = new();
                 mitigation[alias] = analytics;
@@ -1141,7 +1141,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         if(healing == null || _scoreboardPayloadReceived || amount <= 0) {
             return;
         }
-        if(!_shieldAliases.TryGetValue(ResolvePlayerSource(sourceEntityId), out var alias)) {
+        if(!_playerAliases.TryGetValue(ResolvePlayerSource(sourceEntityId), out var alias)) {
             return;
         }
         if(!healing.TryGetValue(alias, out var analytics)) {
@@ -1223,9 +1223,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
         foreach(var obj in _plugin.ObjectTable) {
             if(obj is not IPlayerCharacter pc) continue;
             players.Add(pc);
-            if(!_shieldAliases.ContainsKey(pc.EntityId)) {
+            if(!_playerAliases.ContainsKey(pc.EntityId)) {
                 var world = _plugin.DataManager.GetExcelSheet<World>().GetRow(pc.HomeWorld.RowId).Name.ToString();
-                _shieldAliases[pc.EntityId] = new PlayerAlias(pc.Name.ToString(), world);
+                _playerAliases[pc.EntityId] = new PlayerAlias(pc.Name.ToString(), world);
             }
         }
 
@@ -1238,9 +1238,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 if(status.StatusId == ShieldData.Invincibility) invincible = true;
                 //a pet's or turret's barrier belongs to its owner
                 uint source = status.SourceId;
-                if(!_shieldAliases.ContainsKey(source)) {
+                if(!_playerAliases.ContainsKey(source)) {
                     uint owner = _plugin.ObjectTable.SearchByEntityId(source)?.OwnerId ?? 0;
-                    source = _shieldAliases.ContainsKey(owner) ? owner : 0;
+                    source = _playerAliases.ContainsKey(owner) ? owner : 0;
                 }
                 statuses.Add(new(status.StatusId, source, status.RemainingTime, status.Param));
             }
