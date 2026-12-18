@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.7.1.116",
+    "AssemblyVersion": "2.7.1.117",
     "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-    "Changelog": "* New icon.",
+    "Changelog": "* Scoreboard: new column Healing Reduced, the healing your Sole Survivor, Biolytic or Clawed Muse took away from enemies. Hover it for the split. Matches played from this version on.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1797557742,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.116/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.116/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.116/latest.zip"
+    "LastUpdate": 1797568753,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.117/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.117/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.1.117/latest.zip"
   }
 ]
