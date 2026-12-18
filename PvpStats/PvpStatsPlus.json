@@ -6,10 +6,10 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* HP Restored: healing done before the gates open is no longer counted in the breakdown or taken off by the Recuperate option. Shielding and Damage Mitigated columns are hidden on matches without that data.",
+  "Changelog": "* New icon.",
   "Tags": [
     "pvp",
     "statistics"
   ],
-  "IconUrl": "https://raw.githubusercontent.com/wrath16/PvpStats/master/images/icon.png"
+  "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png"
 }
