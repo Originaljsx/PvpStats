@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: new column Effective HP Restored, which is HP Restored without the overheal. Hover it to see how much of each heal counted. Matches played from this version on.",
+  "Changelog": "* HP Restored: healing done before the gates open is no longer counted in the breakdown or taken off by the Recuperate option. Shielding and Damage Mitigated columns are hidden on matches without that data.",
   "Tags": [
     "pvp",
     "statistics"
