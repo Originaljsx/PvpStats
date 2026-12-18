@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: new column Healing Reduced, the healing your Sole Survivor, Biolytic or Clawed Muse took away from enemies. Hover it for the split. Matches played from this version on.",
+  "Changelog": "* Scoreboard: new option Amplification in Damage Dealt. Adds the extra damage other players dealt because of your Toxikon, Chain Stratagem, Embolden, Frontline March and so on. Hover Damage Dealt for the split. Matches played from this version on.",
   "Tags": [
     "pvp",
     "statistics"
