@@ -406,6 +406,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             Dictionary<uint, ActionAnalytics> nameIdActionAnalytics = new();
             List<string> keyTargets = [];
             uint keyStatus = 0;
+            uint keyVulnerability = 0;
             bool keyDisplaced = false;
             HashSet<uint>? targetEntityIds = null;
             if(_castTargets != null) {
@@ -433,6 +434,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 uint plainDamage = 0;
                 int nullifiedHits = 0;
                 uint controlStatus = 0;
+                uint vulnerabilityStatus = 0;
                 bool displaced = false;
 
                 //setup action analytics
@@ -553,6 +555,8 @@ internal class CrystallineConflictMatchManager : IDisposable {
                                 if(KeyActionData.HardControl.Contains(actionEffect.Value)
                                     || (controlStatus == 0 && KeyActionData.SoftControl.Contains(actionEffect.Value))) {
                                     controlStatus = actionEffect.Value;
+                                } else if(vulnerabilityStatus == 0 && KeyActionData.Vulnerabilities.Contains(actionEffect.Value)) {
+                                    vulnerabilityStatus = actionEffect.Value;
                                 }
                             }
                             break;
@@ -595,6 +599,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
                             keyStatus = controlStatus;
                         }
                         keyDisplaced |= displaced;
+                    } else if(vulnerabilityStatus != 0) {
+                        keyTargets.Add(targetAlias);
+                        if(keyVulnerability == 0) keyVulnerability = vulnerabilityStatus;
                     }
                 }
 
@@ -629,7 +636,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             }
 
             if(actorAlias != null && !isPet && !CombatHelper.IsLimitBreak(actionId)) {
-                AddKeyAction(now, actionId, actorAlias, keyTargets, keyStatus, keyDisplaced);
+                AddKeyAction(now, actionId, actorAlias, keyTargets, keyStatus, keyDisplaced, keyVulnerability);
             }
 
             if(CombatHelper.IsLimitBreak(actionId) && actionEvent != null) {
@@ -1059,7 +1066,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         return status;
     }
 
-    private void AddKeyAction(DateTime now, uint actionId, string actor, List<string> targets, uint controlStatus, bool displaced) {
+    private void AddKeyAction(DateTime now, uint actionId, string actor, List<string> targets, uint controlStatus, bool displaced, uint vulnerability) {
         var events = _currentMatchTimeline?.KeyActions;
         if(events == null || _scoreboardPayloadReceived) {
             return;
@@ -1076,8 +1083,11 @@ internal class CrystallineConflictMatchManager : IDisposable {
             return;
         } else if(displaced || KeyActionData.HardControl.Contains(controlStatus)) {
             kind = KeyActionKind.CrowdControl;
-        } else {
+        } else if(controlStatus != 0) {
             kind = KeyActionKind.Hinder;
+        } else {
+            kind = KeyActionKind.Vulnerability;
+            controlStatus = vulnerability;
         }
 
         //an action can arrive as several effect packets, one per group of targets
@@ -1093,8 +1103,14 @@ internal class CrystallineConflictMatchManager : IDisposable {
             keyEvent = new(now) { ActionId = actionId, Actor = actor, Kind = kind, StatusId = controlStatus };
             events.Add(keyEvent);
         } else {
+            bool wasVulnerability = keyEvent.Kind == KeyActionKind.Vulnerability;
             if(kind < keyEvent.Kind) keyEvent.Kind = kind;
-            if(KeyActionData.HardControl.Contains(controlStatus) || keyEvent.StatusId == 0) keyEvent.StatusId = controlStatus;
+            if(kind == KeyActionKind.Vulnerability) {
+                //its status only labels an event that is nothing more
+                if(wasVulnerability && keyEvent.StatusId == 0) keyEvent.StatusId = controlStatus;
+            } else if(KeyActionData.HardControl.Contains(controlStatus) || keyEvent.StatusId == 0 || (wasVulnerability && controlStatus != 0)) {
+                keyEvent.StatusId = controlStatus;
+            }
         }
         foreach(var target in targets) {
             if(!keyEvent.Targets.Contains(target)) keyEvent.Targets.Add(target);
