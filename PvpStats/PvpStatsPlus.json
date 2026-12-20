@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: Guard cracks. Shows when Shield Smite or Chain Stratagem halved an enemy's Guard, with the red Guard icon. Filter: Guard Cracks. Matches played from this version on.",
+  "Changelog": "* Timeline: new filter Vulnerabilities. Shows who landed a damage taken debuff on whom: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori, Chain Saw, Lord of Crowns, Clawed Muse. Off by default. Matches played from this version on.",
   "Tags": [
     "pvp",
     "statistics"
