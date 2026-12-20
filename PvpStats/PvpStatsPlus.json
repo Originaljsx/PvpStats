@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: new filter Vulnerabilities. Shows who landed a damage taken debuff on whom: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori, Chain Saw, Lord of Crowns, Clawed Muse. Off by default. Matches played from this version on.",
+  "Changelog": "* Shielding now counts shields cast before the gates open. The healing breakdown tells the match has started in a new way; if HP Restored shows no breakdown on hover after a match, report it.",
   "Tags": [
     "pvp",
     "statistics"
