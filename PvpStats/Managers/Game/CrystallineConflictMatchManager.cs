@@ -329,6 +329,17 @@ internal class CrystallineConflictMatchManager : IDisposable {
                     Impacts = 1,
                     Heal = amount
                 };
+                if(!_scoreboardPayloadReceived) {
+                    //shown with the Standard-issue Elixir's icon
+                    _currentMatchTimeline?.KeyActions?.Add(new(DateTime.UtcNow) {
+                        ActionId = (uint)KeyAction.Elixir,
+                        Kind = KeyActionKind.MedicineKit,
+                        Actor = alias,
+                    });
+                }
+                if(_replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true)) {
+                    recorder.AddPickup(alias, (float)(DateTime.UtcNow - recorder.Start).TotalSeconds, player.Position.X, player.Position.Z);
+                }
 
                 if(_currentMatchTimeline?.PlayerMedkitAnalytics != null && !_scoreboardPayloadReceived) {
                     if(!_currentMatchTimeline.PlayerMedkitAnalytics.TryAdd(alias, actionAnalytics)) {
