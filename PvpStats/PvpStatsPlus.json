@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Shielding now counts shields cast before the gates open. The healing breakdown tells the match has started in a new way; if HP Restored shows no breakdown on hover after a match, report it.",
+  "Changelog": "* Medicine kits. Timeline: a line for each kit picked up (filter: Medicine Kits). Replay: kits show on the map while on the ground and count down 30s after someone takes one (checkbox: Kits). Matches played from this version on.",
   "Tags": [
     "pvp",
     "statistics"
