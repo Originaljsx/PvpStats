@@ -213,8 +213,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             _timeline = null;
         }
         if(_timeline != null) {
-            _mitigation = _timeline.PlayerMitigationAnalytics;
-            _amplification = _timeline.PlayerAmplificationAnalytics;
+            //these go by fixed values per status, which a game patch can change
+            bool validated = !Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
+            _mitigation = validated ? _timeline.PlayerMitigationAnalytics : null;
+            _amplification = validated ? _timeline.PlayerAmplificationAnalytics : null;
             if(_mitigation != null) {
                 foreach(var player in Match.Players ?? []) {
                     if(player.Team is not { } team || !_mitigation.TryGetValue(player.Alias, out var playerMitigation)) continue;
@@ -225,7 +227,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             _healing = _timeline.PlayerHealingAnalytics;
             if(_healing != null) {
                 _hasEffectiveHealing = _healing.Values.Any(x => x.EffectiveSources != null);
-                _hasHealingReduced = _healing.Values.Any(x => x.ReducedStatuses != null);
+                _hasHealingReduced = validated && _healing.Values.Any(x => x.ReducedStatuses != null);
                 foreach(var player in Match.Players ?? []) {
                     if(player.Team is not { } team || !_healing.TryGetValue(player.Alias, out var playerHealing)) continue;
                     _teamRecuperate[team] = _teamRecuperate.GetValueOrDefault(team) + HealingData.CommonShare(playerHealing.Sources);
@@ -852,8 +854,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             tableFlags -= ImGuiTableFlags.ScrollX;
         }
 
+        var drawShields = _shields != null && !Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
+
         //hiding columns old matches have no data for
-        var totalColumns = 15 + (_hasEffectiveHealing ? 1 : 0) + (_shields != null ? 2 : 0) + (_mitigation != null ? 1 : 0) + (_hasHealingReduced ? 1 : 0);
+        var totalColumns = 15 + (_hasEffectiveHealing ? 1 : 0) + (drawShields ? 2 : 0) + (_mitigation != null ? 1 : 0) + (_hasHealingReduced ? 1 : 0);
         using var table = ImRaii.Table($"postmatchplayers##{Match.Id}", totalColumns, tableFlags);
         if(!table) return;
         var widthStyle = Plugin.Configuration.StretchScoreboardColumns ?? false ? ImGuiTableColumnFlags.WidthStretch : ImGuiTableColumnFlags.WidthFixed;
@@ -869,7 +873,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         if(_hasEffectiveHealing) {
             ImGui.TableSetupColumn("Effective HP Restored", widthStyle, ImGuiHelpers.GlobalScale * 80f, (uint)ScoreboardColumn.HPRestoredEffective);
         }
-        if (_shields != null) {
+        if (drawShields) {
             ImGui.TableSetupColumn("Total Shielding", widthStyle, ImGuiHelpers.GlobalScale * 70f, (uint)ScoreboardColumn.ShieldGiven);
             ImGui.TableSetupColumn("Effective Shielding", widthStyle, ImGuiHelpers.GlobalScale * 70f, (uint)ScoreboardColumn.ShieldEffective);
         }
@@ -917,7 +921,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             ImGuiHelper.DrawTableHeader("Effective HP\nRestored");
             ImGuiHelper.WrappedTooltip("HP Restored without the overheal: each heal counts only for the HP its target was missing.\n\nGoes by the HP your client had for the target when the heal landed, so it can be off by a few percent.");
         }
-        if (_shields != null) {
+        if (drawShields) {
             if(ImGui.TableNextColumn()) {
                 ImGuiHelper.DrawTableHeader("Total\nShielding");
                 ImGuiHelper.WrappedTooltip("Every barrier the player cast, on anyone, whether or not it absorbed anything.\n\nWorked out from each player's shield gauge, which the game only gives as a whole percentage of max HP, so a single barrier can be off by a few hundred HP.");
@@ -995,7 +999,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 if(_hasEffectiveHealing && ImGui.TableNextColumn()) {
                     ImGuiHelper.DrawNumericCell($"{TeamEffectiveHealing(row.Key):f0}", -11f);
                 }
-                if (_shields != null) {
+                if (drawShields) {
                     _teamShields.TryGetValue(row.Key, out var teamShields);
                     if(ImGui.TableNextColumn()) {
                         ImGuiHelper.DrawNumericCell($"{teamShields?.Given ?? 0:f0}", -11f);
@@ -1101,7 +1105,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 ImGuiHelper.DrawNumericCell(ShowPercentages ? $"{share:P1}" : $"{effective:f0}", -11f, textColor);
                 DrawEffectiveHealingTooltip(playerHealing);
             }
-            if (_shields != null) {
+            if (drawShields) {
                 ShieldAnalytics? playerShields = null;
                 _shields?.TryGetValue(row.Key, out playerShields);
                 ShieldAnalytics? playerTeamShields = null;

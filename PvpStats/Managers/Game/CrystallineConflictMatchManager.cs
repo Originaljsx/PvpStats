@@ -180,9 +180,16 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 MatchType = MatchHelper.GetMatchType(dutyId),
                 PluginVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
             };
+
             unsafe {
                 if(Framework.Instance() != null) {
-                    _currentMatch.GameVersion = Framework.Instance()->GameVersionString;
+                    var gameVersion = Framework.Instance()->GameVersionString;
+                    _currentMatch.GameVersion = gameVersion;
+
+                    //new game patch since last plugin validation
+                    if(gameVersion != ValidationManager.ValidatedGameVersion) {
+                        _currentMatch.Flags |= CCValidationFlag.UnvalidatedGameVersion;
+                    }
                 }
             }
 
@@ -1410,6 +1417,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         }
 
         List<ShieldTracker.StatusState> statuses = [];
+        //snapshot ALL statuses on each player. the ones that are not shields are filtered out later
         foreach(var pc in players) {
             statuses.Clear();
             bool guardHalved = false;
@@ -1480,7 +1488,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             //var x = new IntPtr((nint*)director + 0x408);
             //var y = new IntPtr(*(nint*)x);
             //Plugin.Log2.Debug($"creating cc content director dump director: 0x{new IntPtr(director):X2} 0x{x:X2} 0x{y:X2}");
-            _plugin.Functions.CreateByteDump((nint)director, 0x10000, "CCICD");
+            //_plugin.Functions.CreateByteDump((nint)director, 0x10000, "CCICD");
             //var x = (nint*)((nint)director + 0x408);
             //var y = (nint*)*x;
             //var z = *y;
