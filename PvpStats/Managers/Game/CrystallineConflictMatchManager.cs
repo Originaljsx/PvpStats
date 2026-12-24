@@ -72,6 +72,11 @@ internal class CrystallineConflictMatchManager : IDisposable {
 
     //replay
     private const uint TacticalCrystalNameId = 11350;
+    //the latest arena event of each kind, so one occurrence is recorded once
+    private readonly Dictionary<ArenaEventKind, ArenaEvent> _lastArenaEvent = [];
+    private readonly Dictionary<uint, ushort> _hardcoreStacks = [];
+    private readonly HashSet<uint> _heatWave = [];
+    private DateTime _lastArenaScan;
     private ReplayRecorder? _replayRecorder;
     private DateTime _lastReplaySample;
 
@@ -209,6 +214,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 _currentMatchTimeline.LimitBreakCasts = new();
                 _currentMatchTimeline.LimitBreakEffects = new();
                 _currentMatchTimeline.MapEvents = new();
+                _currentMatchTimeline.ArenaEvents = new();
                 _currentMatchTimeline.KeyActions = new();
             }
 
@@ -240,6 +246,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
             if(_replayRecorder != null) _currentMatchTimeline ??= new();
             _guardCrackHits.Clear();
             _guardHalved.Clear();
+            _lastArenaEvent.Clear();
+            _hardcoreStacks.Clear();
+            _heatWave.Clear();
             _plugin.Log.Information($"starting new match on {_currentMatch.Arena}");
             _plugin.DataQueue.QueueDataOperation(async () => {
                 await _plugin.CCCache.AddMatch(_currentMatch);
@@ -370,6 +379,12 @@ internal class CrystallineConflictMatchManager : IDisposable {
             uint targets = effectHeader->NumTargets;
             uint? actorNameId = null;
             bool isPet = false;
+
+            try {
+                RecordArenaAction(now, actionId, targets, effectArray, effectTrail);
+            } catch(Exception e) {
+                Plugin.Log2.Error(e, $"Error in recording arena event");
+            }
 
             var actor = _plugin.ObjectTable.SearchByEntityId(casterEntityId);
             var spell = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>(ClientLanguage.English).GetRow(actionId);
@@ -1154,6 +1169,109 @@ internal class CrystallineConflictMatchManager : IDisposable {
         });
     }
 
+    /// <summary>
+    /// Adds an arena event, or adds to the latest one of its kind when that is
+    /// within <paramref name="mergeSeconds"/>: an action arrives as several
+    /// packets, and a wave of bombs is one eruption.
+    /// </summary>
+    private void AddArenaEvent(DateTime now, ArenaEventKind kind, double mergeSeconds, IEnumerable<string>? players = null, uint value = 0) {
+        var events = _currentMatchTimeline?.ArenaEvents;
+        if(events == null || _scoreboardPayloadReceived || (_currentMatch?.IsCompleted ?? true)) {
+            return;
+        }
+        if(mergeSeconds <= 0 || !_lastArenaEvent.TryGetValue(kind, out var arenaEvent) || (now - arenaEvent.Timestamp).TotalSeconds > mergeSeconds) {
+            arenaEvent = new(now) { Kind = kind };
+            events.Add(arenaEvent);
+            _lastArenaEvent[kind] = arenaEvent;
+        }
+        foreach(var player in players ?? []) {
+            if(!arenaEvent.Players.Contains(player)) arenaEvent.Players.Add(player);
+        }
+        arenaEvent.Value = Math.Max(arenaEvent.Value, value);
+    }
+
+    //the arena's own actions: who was launched off a feather, cut down, shrunk, needled, shielded or devoured
+    private unsafe void RecordArenaAction(DateTime now, uint actionId, uint targets, ActionEffectHandler.TargetEffects* effectArray, GameObjectId* effectTrail) {
+        if(!ArenaEventData.Actions.Contains(actionId) || _currentMatchTimeline?.ArenaEvents == null) {
+            return;
+        }
+        List<string> all = [], damaged = [], statused = [];
+        uint damage = 0;
+        for(var i = 0; i < targets; i++) {
+            if(_plugin.ObjectTable.SearchByEntityId((uint)(effectTrail[i] & uint.MaxValue)) is not IPlayerCharacter pc) continue;
+            if(!_playerAliases.TryGetValue(pc.EntityId, out var alias)) {
+                var world = _plugin.DataManager.GetExcelSheet<World>().GetRow(pc.HomeWorld.RowId).Name.ToString();
+                alias = new PlayerAlias(pc.Name.ToString(), world);
+            }
+            all.Add(alias);
+            for(var j = 0; j < 8; j++) {
+                ref var actionEffect = ref effectArray[i].Effects[j];
+                switch((ActionEffectType)actionEffect.Type) {
+                    case ActionEffectType.Damage:
+                    case ActionEffectType.BlockedDamage:
+                    case ActionEffectType.ParriedDamage:
+                        uint amount = actionEffect.Value;
+                        if((actionEffect.Param4 & 0x40) == 0x40) {
+                            amount += (uint)actionEffect.Param3 << 16;
+                        }
+                        if(amount > 0) {
+                            if(!damaged.Contains(alias)) damaged.Add(alias);
+                            damage = Math.Max(damage, amount);
+                        }
+                        break;
+                    case ActionEffectType.ApplyStatusEffectTarget:
+                        if(!statused.Contains(alias)) statused.Add(alias);
+                        break;
+                }
+            }
+        }
+        switch(actionId) {
+            case ArenaEventData.TurbulenceFeather:
+                AddArenaEvent(now, ArenaEventKind.Turbulence, ArenaEventData.ActionSeconds, all);
+                break;
+            case ArenaEventData.TurbulenceLaunch:
+                AddArenaEvent(now, ArenaEventKind.Turbulence, ArenaEventData.ActionSeconds);
+                break;
+            case ArenaEventData.WellPaid:
+                AddArenaEvent(now, ArenaEventKind.PneumaticParade, ArenaEventData.ParadeSeconds);
+                break;
+            case ArenaEventData.Tsujigiri:
+                if(damaged.Count > 0) AddArenaEvent(now, ArenaEventKind.Tsujigiri, ArenaEventData.ActionSeconds, damaged);
+                break;
+            case ArenaEventData.Onmyojutsu:
+                if(statused.Count > 0) AddArenaEvent(now, ArenaEventKind.Onmyojutsu, ArenaEventData.ActionSeconds, statused);
+                break;
+            case ArenaEventData.HundredThousandNeedles:
+                AddArenaEvent(now, ArenaEventKind.Sabotender, ArenaEventData.ActionSeconds, damaged, damage);
+                break;
+            case ArenaEventData.TherapeuticNeedles:
+                AddArenaEvent(now, ArenaEventKind.Acutender, ArenaEventData.ActionSeconds, statused);
+                break;
+            case ArenaEventData.Landslip:
+                AddArenaEvent(now, ArenaEventKind.Antlion, ArenaEventData.AntlionSeconds);
+                break;
+            case ArenaEventData.Devour:
+                AddArenaEvent(now, ArenaEventKind.Antlion, ArenaEventData.AntlionSeconds, damaged);
+                break;
+        }
+    }
+
+    //an eruption or a turbulence starts with its bombs or feathers appearing
+    private void ScanArenaNpcs(DateTime now) {
+        if(_currentMatchTimeline?.ArenaEvents == null || (now - _lastArenaScan).TotalSeconds < 0.2) {
+            return;
+        }
+        _lastArenaScan = now;
+        foreach(var obj in _plugin.ObjectTable) {
+            if(obj is not IBattleNpc npc) continue;
+            if(npc.NameId == ArenaEventData.BombCoreNameId) {
+                AddArenaEvent(now, ArenaEventKind.Eruption, ArenaEventData.WaveSeconds);
+            } else if(npc.NameId == ArenaEventData.FeatherNameId) {
+                AddArenaEvent(now, ArenaEventKind.Feathers, ArenaEventData.WaveSeconds);
+            }
+        }
+    }
+
     private uint ResolvePlayerSource(uint source) {
         if(_playerAliases.ContainsKey(source)) return source;
         //a pet's or turret's effect belongs to its owner
@@ -1421,8 +1539,12 @@ internal class CrystallineConflictMatchManager : IDisposable {
         foreach(var pc in players) {
             statuses.Clear();
             bool guardHalved = false;
+            ushort hardcore = 0;
+            bool heatWave = false;
             foreach(var status in pc.StatusList) {
                 if(status.StatusId == 0) continue;
+                if(status.StatusId == ArenaEventData.Hardcore) hardcore = Math.Max((ushort)1, status.Param);
+                if(status.StatusId == ArenaEventData.HeatWave) heatWave = true;
                 if(status.StatusId == MitigationData.GuardHalved) guardHalved = true;
                 //a pet's or turret's barrier belongs to its owner
                 uint source = status.SourceId;
@@ -1436,6 +1558,16 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 _guardHalved.Remove(pc.EntityId);
             } else if(_guardHalved.Add(pc.EntityId)) {
                 AddGuardCrack(now, pc.EntityId);
+            }
+            //each bomb core picked up adds a stack of Hardcore
+            if(hardcore > _hardcoreStacks.GetValueOrDefault(pc.EntityId) && _playerAliases.TryGetValue(pc.EntityId, out var hardcoreAlias)) {
+                AddArenaEvent(now, ArenaEventKind.BombCore, 0, [hardcoreAlias], hardcore);
+            }
+            _hardcoreStacks[pc.EntityId] = hardcore;
+            if(!heatWave) {
+                _heatWave.Remove(pc.EntityId);
+            } else if(_heatWave.Add(pc.EntityId)) {
+                AddArenaEvent(now, ArenaEventKind.HeatWave, ArenaEventData.HeatWaveSeconds);
             }
             UpdateTickReductions(pc);
             //shields cast while waiting at the gates count too, like everything else in action analytics
@@ -1551,6 +1683,13 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 }
             } catch(Exception e) {
                 Plugin.Log2.Error(e, $"Error in tracking player MP");
+            }
+
+            //bombs and feathers appearing
+            try {
+                ScanArenaNpcs(now);
+            } catch(Exception e) {
+                Plugin.Log2.Error(e, $"Error in scanning arena NPCs");
             }
 
             //positions, for the replay

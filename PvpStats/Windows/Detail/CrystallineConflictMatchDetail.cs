@@ -99,6 +99,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     //matches recorded before overheal was tracked have no effective healing
     private bool _hasEffectiveHealing;
     private bool _hasHealingReduced;
+    //arena events: eruption, turbulence, pneumatic parade, heat wave, sandpit creatures
+    private bool _arenaEventFilter = true;
+    //each bomb core picked up on the Volcanic Heart
+    private bool _bombCoreFilter = false;
     private readonly Dictionary<KeyActionKind, bool> _keyActionFilters = new() {
         { KeyActionKind.Defensive, true },
         { KeyActionKind.CrowdControl, false },
@@ -317,6 +321,11 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 limitBreakCasts.Add(new(mEvent, effectEvent, _snapshotStyle == SnapshotStyle.Impact));
             }
             _consolidatedEvents = [.. _consolidatedEvents, .. limitBreakCasts];
+            //arena events
+            foreach(var arenaEvent in _timeline.ArenaEvents ?? []) {
+                if(Match.MatchStartTime != null && arenaEvent.Timestamp < Match.MatchStartTime) continue;
+                _consolidatedEvents.Add(arenaEvent);
+            }
             //defensive cooldowns and crowd control
             foreach(var keyAction in _timeline.KeyActions ?? []) {
                 if(string.IsNullOrEmpty(keyAction.Actor)) continue;
@@ -1406,6 +1415,9 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         case Type _ when eventType == typeof(KeyActionEvent):
                             DrawEvent((KeyActionEvent)matchEvent);
                             break;
+                        case Type _ when eventType == typeof(ArenaEvent):
+                            DrawEvent((ArenaEvent)matchEvent);
+                            break;
                         default:
                             break;
                     }
@@ -1498,6 +1510,20 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         DrawKeyActionFilter("Guard and Purify", KeyActionKind.Guard, null);
                         DrawKeyActionFilter("Vulnerabilities", KeyActionKind.Vulnerability, "Any action that landed a debuff raising the damage an enemy takes: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori and so on.");
                         DrawKeyActionFilter("Medicine Kits", KeyActionKind.MedicineKit, "A medicine kit picked up off the ground.");
+                        ImGui.TableNextColumn();
+                        if(ImGui.Checkbox("Arena Events", ref _arenaEventFilter)) {
+                            RefreshQueue.QueueDataOperation(() => {
+                                ApplyTimelineFilters();
+                            });
+                        }
+                        ImGuiHelper.HelpMarker("The arena's own events: eruptions on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands.");
+                        ImGui.TableNextColumn();
+                        if(ImGui.Checkbox("Bomb Cores", ref _bombCoreFilter)) {
+                            RefreshQueue.QueueDataOperation(() => {
+                                ApplyTimelineFilters();
+                            });
+                        }
+                        ImGuiHelper.HelpMarker("Each bomb core picked up on the Volcanic Heart, with the Hardcore stacks it brought the player to.");
                         DrawKeyActionFilter("Guard Cracks", KeyActionKind.GuardCrack, "Shield Smite or Chain Stratagem used on an enemy in Guard, which halves what the Guard takes off.");
                     }
                 }
@@ -1658,6 +1684,90 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             if(ImGui.IsItemHovered()) {
                 ImGuiHelper.WrappedTooltip(guardTooltip);
             }
+        }
+    }
+
+    private static string ArenaEventLabel(ArenaEventKind kind) => kind switch {
+        ArenaEventKind.Eruption => "Eruption",
+        ArenaEventKind.BombCore => "Bomb Core",
+        ArenaEventKind.Feathers => "Black Chocobo Feathers",
+        ArenaEventKind.Turbulence => "Turbulence",
+        ArenaEventKind.PneumaticParade => "Pneumatic Parade",
+        ArenaEventKind.Tsujigiri => "Clockwork Yojimbo",
+        ArenaEventKind.Onmyojutsu => "Clockwork Onmyoji",
+        ArenaEventKind.HeatWave => "Heat Wave",
+        ArenaEventKind.Antlion => "Red Sands Antlion",
+        ArenaEventKind.Sabotender => "Sabotender",
+        ArenaEventKind.Acutender => "Acutender",
+        _ => "",
+    };
+
+    private void DrawEvent(ArenaEvent mEvent) {
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        //the first player, with the rest on hover
+        void Players() {
+            if(mEvent.Players.Count == 0) return;
+            DrawPlayer((PlayerAlias)mEvent.Players[0]);
+            if(mEvent.Players.Count > 1) {
+                ImGui.SameLine();
+                ImGui.TextDisabled($" +{mEvent.Players.Count - 1}");
+                if(ImGui.IsItemHovered()) {
+                    using var tooltip = ImRaii.Tooltip();
+                    for(int i = 1; i < mEvent.Players.Count; i++) {
+                        DrawPlayer((PlayerAlias)mEvent.Players[i]);
+                    }
+                }
+            }
+        }
+        void Line(string before, string after, string nobody) {
+            if(mEvent.Players.Count == 0) {
+                ImGui.Text(nobody);
+                return;
+            }
+            if(before.Length > 0) {
+                ImGui.Text(before);
+                ImGui.SameLine();
+            }
+            Players();
+            if(after.Length > 0) {
+                ImGui.SameLine();
+                ImGui.Text(after);
+            }
+        }
+        switch(mEvent.Kind) {
+            case ArenaEventKind.Eruption:
+                ImGui.Text("The volcano erupts: bomb cores are falling.");
+                break;
+            case ArenaEventKind.BombCore:
+                Line("", $" picked up a bomb core (Hardcore x{mEvent.Value}).", "A bomb core was picked up.");
+                break;
+            case ArenaEventKind.Feathers:
+                ImGui.Text("Black chocobo feathers appear: turbulence in 20s.");
+                break;
+            case ArenaEventKind.Turbulence:
+                Line("Turbulence: ", " caught a feather.", "Turbulence: nobody caught a feather.");
+                break;
+            case ArenaEventKind.PneumaticParade:
+                ImGui.Text("The pneumatic parade begins.");
+                break;
+            case ArenaEventKind.Tsujigiri:
+                Line("The clockwork yojimbo cut ", ".", "The clockwork yojimbo struck.");
+                break;
+            case ArenaEventKind.Onmyojutsu:
+                Line("The clockwork onmyoji shrank ", ".", "The clockwork onmyoji gazed.");
+                break;
+            case ArenaEventKind.HeatWave:
+                ImGui.Text("A heat wave begins: geysers at the sandpits for 40s.");
+                break;
+            case ArenaEventKind.Antlion:
+                Line("An antlion devoured ", ".", "An antlion rose from the sandpit and caught nobody.");
+                break;
+            case ArenaEventKind.Sabotender:
+                Line("A sabotender's 100,000 Needles hit ", mEvent.Value > 0 ? $" for {mEvent.Value:N0} each." : ".", "A sabotender's 100,000 Needles hit nobody.");
+                break;
+            case ArenaEventKind.Acutender:
+                Line("An acutender shielded ", ".", "An acutender shielded nobody.");
+                break;
         }
     }
 
@@ -2678,6 +2788,18 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                     bool match3 = (mEvent2.AffectedPlayers?.Any(x => x.FullName.Contains(fragment, StringComparison.OrdinalIgnoreCase)) ?? false) && _lbImpactFilter;
                     bool match4 = _actionNames[mEvent2.ActionId].Contains(fragment, StringComparison.OrdinalIgnoreCase);
                     if(match1 || match2 || match3 || match4) {
+                        filteredList.Add(mEvent);
+                        break;
+                    }
+                }
+            } else if(mEvent is ArenaEvent arena) {
+                if(!(arena.Kind == ArenaEventKind.BombCore ? _bombCoreFilter : _arenaEventFilter)) {
+                    continue;
+                }
+                foreach(var fragment in playerNames) {
+                    if(arena.Players.Count == 0 && fragment.Length == 0
+                        || arena.Players.Any(x => x.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+                        || ArenaEventLabel(arena.Kind).Contains(fragment, StringComparison.OrdinalIgnoreCase)) {
                         filteredList.Add(mEvent);
                         break;
                     }
