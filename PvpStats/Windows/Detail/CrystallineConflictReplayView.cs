@@ -131,7 +131,8 @@ internal class CrystallineConflictReplayView {
         }
         _knockouts = [.. _knockouts.OrderBy(x => x.Time)];
 
-        _markers = replay.Markers ?? [];
+        //the bombs' own casts are left out: the fuse already counts them down
+        _markers = [.. (replay.Markers ?? []).Where(x => !(x.Kind == ReplayMarkerKind.Cast && x.Id is 28725 or 28726))];
         foreach(var marker in _markers.Where(x => x.Kind == ReplayMarkerKind.Cast && !_castNames.ContainsKey(x.Id))) {
             _castNames[marker.Id] = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(marker.Id)?.Name.ToString() ?? "";
         }
