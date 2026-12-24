@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Medicine kits. Timeline: a line for each kit picked up (filter: Medicine Kits). Replay: kits show on the map while on the ground and count down 30s after someone takes one (checkbox: Kits). Matches played from this version on.",
+  "Changelog": "* Replay: medicine kits now sit on their real spots, one icon per kit, including kits nobody took. Fixes the clusters of icons. Also applies to replays already recorded with kits.",
   "Tags": [
     "pvp",
     "statistics"
