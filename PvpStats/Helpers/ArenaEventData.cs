@@ -25,6 +25,26 @@ public enum ArenaEventKind {
     Acutender = 10,
 }
 
+/// <summary>Something an arena event puts on the map, for the replay.</summary>
+public enum ReplayMarkerKind {
+    Bomb = 0,
+    //the orb a bomb leaves behind: Hardcore and limit gauge
+    BombOrb = 1,
+    Feather = 2,
+    Tornado = 3,
+    //the green orbs after a turbulence: Swift Sprint
+    SwiftOrb = 4,
+    Yojimbo = 5,
+    Onmyoji = 6,
+    //Kageyama's piles of gold: limit gauge
+    Gold = 7,
+    Antlion = 8,
+    Sabotender = 9,
+    Acutender = 10,
+    //one of the NPCs above casting. Id is the action
+    Cast = 11,
+}
+
 /// <summary>
 /// The arena events of Crystalline Conflict, as the game shows them to the
 /// client: nothing announces one, so each is recognised by the NPC that
@@ -50,6 +70,38 @@ public static class ArenaEventData {
     public static readonly HashSet<uint> Actions = [
         TurbulenceFeather, TurbulenceLaunch, Tsujigiri, Onmyojutsu, WellPaid, Devour, HundredThousandNeedles, TherapeuticNeedles, Landslip,
     ];
+
+    /// <summary>BNpcName id -> what it is on the replay.</summary>
+    public static readonly Dictionary<uint, ReplayMarkerKind> MarkerNpcs = new() {
+        { BombCoreNameId, ReplayMarkerKind.Bomb },
+        { FeatherNameId, ReplayMarkerKind.Feather },
+        { 11352, ReplayMarkerKind.Tornado },    //Turbulence
+        { 12278, ReplayMarkerKind.Yojimbo },
+        { 12279, ReplayMarkerKind.Onmyoji },
+        { 12522, ReplayMarkerKind.Antlion },
+        { 12521, ReplayMarkerKind.Sabotender },
+        { 12523, ReplayMarkerKind.Acutender },
+    };
+
+    /// <summary>Event object base id -> what it is on the replay.</summary>
+    public static readonly Dictionary<uint, ReplayMarkerKind> MarkerObjects = new() {
+        { 0x1EB6A2, ReplayMarkerKind.BombOrb },
+        { 0x1EBCCA, ReplayMarkerKind.SwiftOrb },
+        { 0x1EB863, ReplayMarkerKind.Gold },
+    };
+
+    /// <summary>These move, or wait off the field until their event, so their path is kept.</summary>
+    public static bool Moves(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Tornado or ReplayMarkerKind.Yojimbo or ReplayMarkerKind.Onmyoji
+        or ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
+
+    /// <summary>A bomb explodes this long after it appears.</summary>
+    public const float BombFuseSeconds = 8.8f;
+    /// <summary>Everyone is launched this long after the feathers appear.</summary>
+    public const float FeatherSeconds = 20f;
+    /// <summary>A heat wave, and its geysers at the two sandpits, last this long.</summary>
+    public const float HeatWaveLength = 40f;
+    /// <summary>The Red Sands sandpits, where the geysers and creatures come up.</summary>
+    public static readonly (float X, float Z)[] Sandpits = [(52f, 8f), (-52f, -8f)];
 
     //statuses
     public const uint Hardcore = 2994;

@@ -1592,8 +1592,17 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 recorder.AddPlayer(alias, pc.MaxHp, new(time, pc.Position.X, pc.Position.Z, pc.Rotation, pc.CurrentHp, pc.CurrentMp, pc.ShieldPercentage));
             } else if(obj is IBattleNpc npc && npc.NameId == TacticalCrystalNameId) {
                 recorder.AddCrystal(new(time, npc.Position.X, npc.Position.Z));
+            } else if(obj is IBattleNpc arenaNpc && ArenaEventData.MarkerNpcs.TryGetValue(arenaNpc.NameId, out var npcKind)) {
+                recorder.SeeMarker(arenaNpc.GameObjectId, npcKind, time, arenaNpc.Position.X, arenaNpc.Position.Z);
+                if(arenaNpc.IsCasting && arenaNpc.TotalCastTime > 0) {
+                    float castStart = time - arenaNpc.CurrentCastTime;
+                    recorder.SeeCast(arenaNpc.GameObjectId, arenaNpc.CastActionId, castStart, castStart + arenaNpc.TotalCastTime, arenaNpc.Position.X, arenaNpc.Position.Z);
+                }
+            } else if(obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventObj && ArenaEventData.MarkerObjects.TryGetValue(obj.BaseId, out var objectKind)) {
+                recorder.SeeMarker(obj.GameObjectId, objectKind, time, obj.Position.X, obj.Position.Z);
             }
         }
+        recorder.EndSample(time);
     }
 
     private unsafe void OnFrameworkUpdate(IFramework framework) {

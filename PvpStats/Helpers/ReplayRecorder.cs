@@ -2,6 +2,7 @@ using PvpStats.Types.Match.Timeline;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace PvpStats.Helpers;
 
@@ -34,6 +35,13 @@ internal class ReplayRecorder {
     private ReplayCodec.CrystalSample _lastCrystal;
     private bool _anyCrystal;
     private readonly List<ReplayPickup> _pickups = [];
+    private readonly List<ReplayMarker> _markers = [];
+    //object id -> its marker while it is on the field, and when it was last seen
+    private readonly Dictionary<ulong, (ReplayMarker Marker, float Seen)> _live = [];
+    //object id -> when the cast being followed lands
+    private readonly Dictionary<ulong, float> _casts = [];
+    //seconds between kept positions of something that moves
+    private const float PathInterval = 1f;
 
     public DateTime Start { get; }
 
@@ -85,6 +93,42 @@ internal class ReplayRecorder {
         }
     }
 
+    /// <summary>An arena object is on the field this sample.</summary>
+    public void SeeMarker(ulong id, ReplayMarkerKind kind, float time, float x, float z) {
+        lock(_lock) {
+            if(!_live.TryGetValue(id, out var live) || live.Marker.Kind != kind) {
+                live = (new() { Kind = kind, Start = time, X = x, Z = z, Path = ArenaEventData.Moves(kind) ? [time, x, z] : null }, time);
+                _markers.Add(live.Marker);
+            }
+            live.Marker.End = time;
+            var path = live.Marker.Path;
+            if(path != null && time - path[^3] >= PathInterval && (MathF.Abs(path[^2] - x) > 0.1f || MathF.Abs(path[^1] - z) > 0.1f)) {
+                path.Add(time);
+                path.Add(x);
+                path.Add(z);
+            }
+            _live[id] = (live.Marker, time);
+        }
+    }
+
+    /// <summary>An arena NPC is casting. Each cast is kept once.</summary>
+    public void SeeCast(ulong id, uint actionId, float start, float end, float x, float z) {
+        lock(_lock) {
+            if(_casts.TryGetValue(id, out float landing) && start < landing - 0.05f) return;
+            _casts[id] = end;
+            _markers.Add(new() { Kind = ReplayMarkerKind.Cast, Id = actionId, Start = start, End = end, X = x, Z = z });
+        }
+    }
+
+    /// <summary>Forget whatever was not seen this sample: it has left the field, and its id may be used again.</summary>
+    public void EndSample(float time) {
+        lock(_lock) {
+            foreach(var id in _live.Keys.ToList()) {
+                if(_live[id].Seen < time - 0.5f) _live.Remove(id);
+            }
+        }
+    }
+
     /// <summary>A copy of everything recorded so far.</summary>
     public ReplayRecording Snapshot() {
         lock(_lock) {
@@ -97,6 +141,9 @@ internal class ReplayRecorder {
             _crystalWriter.Flush();
             recording.Crystal = _anyCrystal ? _crystal.ToArray() : null;
             recording.Pickups = [.. _pickups];
+            recording.Markers = [.. _markers.Select(x => new ReplayMarker {
+                Kind = x.Kind, Id = x.Id, Start = x.Start, End = x.End, X = x.X, Z = x.Z, Path = x.Path == null ? null : [.. x.Path],
+            })];
             return recording;
         }
     }
