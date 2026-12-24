@@ -31,12 +31,7 @@ internal class CrystallineConflictReplayView {
         public List<ReplayCodec.PlayerSample> Samples = [];
     }
 
-    //medicine kits, measured over a few hundred logged matches:
-    //the first ones appear this long after the gates open
-    private const float KitSpawnSeconds = 30f;
-    //and one comes back this long after it is picked up
-    private const float KitRespawnSeconds = 30f;
-    //pickups closer together than this are the same kit
+    //only for an arena MedicineKitData has no spots for: pickups closer together than this are the same kit
     private const float KitRadius = 3f;
 
     private sealed class Kit {
@@ -133,17 +128,23 @@ internal class CrystallineConflictReplayView {
 
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
-        foreach(var pickup in (replay.Pickups ?? []).OrderBy(x => x.Time)) {
-            Vector2 position = new(pickup.X, pickup.Z);
-            var track = _tracks.FirstOrDefault(x => x.Alias.Equals(pickup.Player));
-            //kits sit in small groups, and one that is still coming back cannot be the one picked up
-            var kit = _kits.Where(x => Vector2.Distance(x.Position, position) <= KitRadius && pickup.Time - x.Pickups[^1].Time >= KitRespawnSeconds - 1f)
-                .OrderBy(x => Vector2.Distance(x.Position, position)).FirstOrDefault();
-            if(kit == null) {
-                kit = new() { Position = position };
-                _kits.Add(kit);
+        var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
+        var arena = MatchHelper.GetArena(match.TerritoryId);
+        //custom matches can be played without kits
+        bool kitsOff = match.MatchType == CrystallineConflictMatchType.Custom && pickups.Count == 0;
+        if(_hasKits && !kitsOff && arena != null && MedicineKitData.Spots.TryGetValue(arena.Value, out var spots)) {
+            //every kit sits on a known spot, and each pickup belongs to the nearest one
+            _kits.AddRange(spots.Select(x => new Kit { Position = x }));
+            var assigned = MedicineKitData.Assign(spots, [.. pickups.Select(x => (x.Time, new Vector2(x.X, x.Z)))]);
+            for(int i = 0; i < pickups.Count; i++) {
+                if(assigned[i] >= 0) {
+                    AddPickup(_kits[assigned[i]], pickups[i]);
+                } else {
+                    _plugin.Log.Debug($"medicine kit pickup away from every known kit: {arena} {pickups[i].X:0.0}, {pickups[i].Z:0.0}");
+                }
             }
-            kit.Pickups.Add((pickup.Time, track?.Alias.Name ?? ((PlayerAlias)pickup.Player).Name, track?.Friendly ?? false));
+        } else {
+            GroupPickups(pickups);
         }
 
         Vector2 min = new(float.MaxValue), max = new(float.MinValue);
@@ -167,6 +168,28 @@ internal class CrystallineConflictReplayView {
                 _mapScale = map.Value.SizeFactor / 100f;
                 _mapOffset = new(map.Value.OffsetX, map.Value.OffsetY);
             }
+        }
+    }
+
+    private void AddPickup(Kit kit, ReplayPickup pickup) {
+        var track = _tracks.FirstOrDefault(x => x.Alias.Equals(pickup.Player));
+        kit.Pickups.Add((pickup.Time, track?.Alias.Name ?? ((PlayerAlias)pickup.Player).Name, track?.Friendly ?? false));
+    }
+
+    /// <summary>
+    /// For an arena with no known spots: a kit is put where its first pickup
+    /// was, and one that is still coming back cannot be the one picked up.
+    /// </summary>
+    private void GroupPickups(List<ReplayPickup> pickups) {
+        foreach(var pickup in pickups) {
+            Vector2 position = new(pickup.X, pickup.Z);
+            var kit = _kits.Where(x => Vector2.Distance(x.Position, position) <= KitRadius && pickup.Time - x.Pickups[^1].Time >= MedicineKitData.RespawnSeconds - 1f)
+                .OrderBy(x => Vector2.Distance(x.Position, position)).FirstOrDefault();
+            if(kit == null) {
+                kit = new() { Position = position };
+                _kits.Add(kit);
+            }
+            AddPickup(kit, pickup);
         }
     }
 
@@ -241,7 +264,7 @@ internal class CrystallineConflictReplayView {
         ImGui.SameLine();
         if(_hasKits) {
             ImGui.Checkbox("Kits", ref _showKits);
-            ImGuiHelper.WrappedTooltip($"Medicine kits picked up this match. One shows while it is on the ground, and counts down {KitRespawnSeconds:0}s after someone takes it. Kits nobody took all match are not shown.");
+            ImGuiHelper.WrappedTooltip($"Medicine kits. One shows while it is on the ground, and counts down {MedicineKitData.RespawnSeconds:0}s after someone takes it.");
             ImGui.SameLine();
         }
         ImGui.Checkbox("Follow", ref _follow);
@@ -423,13 +446,13 @@ internal class CrystallineConflictReplayView {
     /// left until it is back after someone takes it.
     /// </summary>
     private void DrawKits(ImDrawListPtr drawList, Func<Vector2, Vector2> toScreen, float zoom, bool canvasHovered) {
-        if(_time < _matchStart + KitSpawnSeconds) return;
+        if(_time < _matchStart + MedicineKitData.SpawnSeconds) return;
         float r = Math.Clamp(zoom * 1.1f, 7f, 12f) * ImGuiHelpers.GlobalScale;
         var mouse = ImGui.GetIO().MousePos;
         foreach(var kit in _kits) {
             var point = toScreen(kit.Position);
             int last = kit.Pickups.FindLastIndex(x => x.Time <= _time);
-            float left = last >= 0 ? kit.Pickups[last].Time + KitRespawnSeconds - _time : 0;
+            float left = last >= 0 ? kit.Pickups[last].Time + MedicineKitData.RespawnSeconds - _time : 0;
             bool up = left <= 0;
             if(_kitIcon != 0) {
                 //dimmed while the kit is away
@@ -445,7 +468,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddText(point - textSize / 2f + new Vector2(1), 0xFF000000, seconds);
                 drawList.AddText(point - textSize / 2f, 0xFFFFFFFF, seconds);
                 //who took it, for a few seconds
-                if(KitRespawnSeconds - left < 5f) {
+                if(MedicineKitData.RespawnSeconds - left < 5f) {
                     var taken = kit.Pickups[last];
                     var nameSize = ImGui.CalcTextSize(taken.Name);
                     Vector2 namePosition = point + new Vector2(-nameSize.X / 2f, -r - nameSize.Y - 1f);
@@ -454,7 +477,7 @@ internal class CrystallineConflictReplayView {
                 }
             }
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
-                ImGui.SetTooltip("Medicine kit\n" + string.Join("\n", kit.Pickups.Select(x => $"{Clock(x.Time)} {x.Name}")));
+                ImGui.SetTooltip(kit.Pickups.Count == 0 ? "Medicine kit\nNobody took this one." : "Medicine kit\n" + string.Join("\n", kit.Pickups.Select(x => $"{Clock(x.Time)} {x.Name}")));
             }
         }
     }
