@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: arena events. Eruptions and bomb core pickups on the Volcanic Heart, feathers and turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, heat waves and sandpit creatures on the Red Sands. Filters: Arena Events (on) and Bomb Cores (off). Matches played from this version on.",
+  "Changelog": "* Replay: arena events. Bombs with their fuse and the orbs they leave, feathers with the countdown to the launch, tornadoes and green orbs, the clockwork yojimbo and onmyoji with their casts and Kageyama's gold, and geysers and sandpit creatures. Checkbox: Arena. Matches played from this version on.",
   "Tags": [
     "pvp",
     "statistics"

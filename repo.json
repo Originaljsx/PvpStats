@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.7.2.2",
+    "AssemblyVersion": "2.7.2.3",
     "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-    "Changelog": "* Timeline: arena events. Eruptions and bomb core pickups on the Volcanic Heart, feathers and turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, heat waves and sandpit creatures on the Red Sands. Filters: Arena Events (on) and Bomb Cores (off). Matches played from this version on.",
+    "Changelog": "* Replay: arena events. Bombs with their fuse and the orbs they leave, feathers with the countdown to the launch, tornadoes and green orbs, the clockwork yojimbo and onmyoji with their casts and Kageyama's gold, and geysers and sandpit creatures. Checkbox: Arena. Matches played from this version on.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798133632,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.2/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.2/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.2/latest.zip"
+    "LastUpdate": 1798133899,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.3/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.3/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.7.2.3/latest.zip"
   }
 ]
