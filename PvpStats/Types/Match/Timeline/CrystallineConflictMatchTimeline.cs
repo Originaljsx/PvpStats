@@ -20,6 +20,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
     public static uint MedkitId => 3000001;
 
     public List<GenericMatchEvent>? MapEvents { get; set; }
+    public List<ArenaEvent>? ArenaEvents { get; set; }
     public List<ProgressEvent>? CrystalPosition { get; set; }
     public Dictionary<CrystallineConflictTeamName, List<ProgressEvent>>? TeamProgress { get; set; }
     public Dictionary<CrystallineConflictTeamName, List<ProgressEvent>>? TeamMidProgress { get; set; }
