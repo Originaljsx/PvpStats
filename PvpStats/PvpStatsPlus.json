@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* The Advanced scoreboard checkbox is now called Advanced and sits to the right of the team icons.",
+  "Changelog": "* Replay: every player's limit gauge is shown under their MP. It turns yellow when the limit break is ready. Only for matches played after this update, and the team lists have to be showing on your HUD.\n* Replay: Volcanic Heart bombs show the circle they land in and the cross they explode in.\n* Replay: casts by arena creatures show their names.",
   "Tags": [
     "pvp",
     "statistics"
