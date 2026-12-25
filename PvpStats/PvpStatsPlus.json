@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Fixed the match window opening far too wide with the Name column stretched, and the Advanced scoreboard checkbox being pushed off the right edge. The checkbox is now next to Show team totals.",
+  "Changelog": "* Fixed the Advanced scoreboard: ticking it now shows all of its columns (shielding, Effective HP Restored, Damage Mitigated) and keeps Time on Crystal. The checkbox is on its own line, the window fits itself when the columns change, and it no longer grows each time you come back to a tab at a UI scale above 100%.",
   "Tags": [
     "pvp",
     "statistics"

@@ -759,7 +759,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                                     SetWindowSize(_savedReplaySize ?? _defaultReplaySize);
                                     CurrentTab = "Replay";
                                 }
-                                _savedReplaySize = ImGui.GetWindowSize();
+                                _savedReplaySize = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
                                 _replayView ??= new(Plugin, Match, _timeline);
                                 _replayView.Draw();
                             }
