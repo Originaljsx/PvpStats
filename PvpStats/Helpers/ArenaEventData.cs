@@ -96,6 +96,29 @@ public static class ArenaEventData {
 
     /// <summary>A bomb explodes this long after it appears.</summary>
     public const float BombFuseSeconds = 8.8f;
+    /// <summary>It lands first, hitting a small circle around itself this long after it appears.</summary>
+    public const float BombImpactSeconds = 3.7f;
+    public const float BombImpactRadius = 5f;
+    /// <summary>
+    /// The explosion is a cross: one line east-west and one north-south through the bomb, right
+    /// across the arena and through walls. Players hit stood within about this far of a line's middle.
+    /// </summary>
+    public const float BombLineHalfWidth = 5f;
+    /// <summary>How long before each of the two the game shows where it will hit: their cast time.</summary>
+    public const float BombTelegraphSeconds = 3f;
+
+    /// <summary>
+    /// What a cast is called, by who is casting: the game does not say which action it is.
+    /// The antlion casts two at once, told apart by how long they take.
+    /// </summary>
+    public static string CastName(ReplayMarkerKind caster, float seconds) => caster switch {
+        ReplayMarkerKind.Yojimbo => "Tsujigiri",
+        ReplayMarkerKind.Onmyoji => "Onmyojutsu",
+        ReplayMarkerKind.Sabotender => "100,000 Needles",
+        ReplayMarkerKind.Acutender => "Therapeutic Needles",
+        ReplayMarkerKind.Antlion => seconds > 5.5f ? "Devour" : "Landslip",
+        _ => "",
+    };
     /// <summary>Everyone is launched this long after the feathers appear.</summary>
     public const float FeatherSeconds = 20f;
     /// <summary>A heat wave, and its geysers at the two sandpits, last this long.</summary>

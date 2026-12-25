@@ -47,10 +47,10 @@ internal class CrystallineConflictReplayView {
     private readonly List<ReplayCodec.CrystalSample> _crystal;
     private readonly List<(float Time, string Text, bool Friendly)> _knockouts = [];
     private readonly List<Kit> _kits = [];
-    private readonly List<ReplayMarker> _markers;
+    private readonly List<ReplayMarker> _markers = [];
     //when each heat wave begins, from the timeline's arena events
     private readonly List<float> _heatWaves = [];
-    private readonly Dictionary<uint, string> _castNames = [];
+    private readonly Dictionary<ReplayMarker, string> _castNames = [];
     private readonly bool _hasKits;
     //kits are drawn with the Standard-issue Elixir's icon
     private readonly uint _kitIcon;
@@ -131,10 +131,18 @@ internal class CrystallineConflictReplayView {
         }
         _knockouts = [.. _knockouts.OrderBy(x => x.Time)];
 
-        //the bombs' own casts are left out: the fuse already counts them down
-        _markers = [.. (replay.Markers ?? []).Where(x => !(x.Kind == ReplayMarkerKind.Cast && x.Id is 28725 or 28726))];
-        foreach(var marker in _markers.Where(x => x.Kind == ReplayMarkerKind.Cast && !_castNames.ContainsKey(x.Id))) {
-            _castNames[marker.Id] = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(marker.Id)?.Name.ToString() ?? "";
+        //a cast is named after whoever was standing there casting. the bombs' own are left out: their fuse counts them down
+        foreach(var marker in replay.Markers ?? []) {
+            if(marker.Kind != ReplayMarkerKind.Cast) {
+                _markers.Add(marker);
+                continue;
+            }
+            var caster = (replay.Markers ?? []).Where(x => x.Kind != ReplayMarkerKind.Cast && x.Start <= marker.Start + 0.5f && x.End >= marker.Start - 0.5f)
+                .Select(x => (Marker: x, Distance: Vector2.Distance(MarkerPositionAt(x, marker.Start), new(marker.X, marker.Z))))
+                .Where(x => x.Distance < 2f).OrderBy(x => x.Distance).FirstOrDefault().Marker;
+            if(caster?.Kind == ReplayMarkerKind.Bomb) continue;
+            _castNames[marker] = caster != null ? ArenaEventData.CastName(caster.Kind, marker.End - marker.Start) : "";
+            _markers.Add(marker);
         }
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
@@ -460,8 +468,10 @@ internal class CrystallineConflictReplayView {
         drawList.PopClipRect();
     }
 
-    //where something that moves is now, going by its kept path
-    private Vector2 MarkerPosition(ReplayMarker marker) {
+    private Vector2 MarkerPosition(ReplayMarker marker) => MarkerPositionAt(marker, _time);
+
+    //where something that moves is at a time, going by its kept path
+    private static Vector2 MarkerPositionAt(ReplayMarker marker, float _time) {
         var path = marker.Path;
         if(path == null || path.Count < 3) return new(marker.X, marker.Z);
         int last = path.Count - 3;
@@ -527,8 +537,10 @@ internal class CrystallineConflictReplayView {
                 drawList.AddCircle(at, big + 6f, 0x80FFFFFF, 32, 2f);
                 drawList.PathArcTo(at, big + 6f, -MathF.PI / 2f, -MathF.PI / 2f + MathF.Tau * done, 32);
                 drawList.PathStroke(0xFF3C45E0, ImDrawFlags.None, 3f);
-                string name = _castNames.GetValueOrDefault(marker.Id, "");
-                Label(at + new Vector2(0, big + 16f), $"{name} {MathF.Max(0, marker.End - _time):0.0}s");
+                string name = _castNames.GetValueOrDefault(marker, "");
+                //the antlion's two casts are in the same place: the longer one goes on the line below
+                float line = name == "Devour" ? ImGui.GetTextLineHeight() : 0;
+                Label(at + new Vector2(0, big + 16f + line), $"{name} {MathF.Max(0, marker.End - _time):0.0}s".Trim());
                 continue;
             }
             if(_time > marker.End + 0.3f) continue;
@@ -536,10 +548,22 @@ internal class CrystallineConflictReplayView {
             switch(marker.Kind) {
                 case ReplayMarkerKind.Bomb:
                     float fuse = marker.Start + ArenaEventData.BombFuseSeconds - _time;
+                    float impact = marker.Start + ArenaEventData.BombImpactSeconds - _time;
+                    //the circle is on the ground from the start: the bomb lands in it
+                    if(impact > -0.4f) {
+                        drawList.AddCircleFilled(point, zoom * ArenaEventData.BombImpactRadius, impact > 0 ? 0x4030A0FFu : 0xA030A0FFu, 32);
+                        drawList.AddCircle(point, zoom * ArenaEventData.BombImpactRadius, 0xC030A0FF, 32, 1.5f);
+                    }
+                    //then it explodes in a line east-west and a line north-south, right across the arena and through walls.
+                    //shown faintly from the start, as where it will go, and stronger once the game shows it
+                    if(fuse > -0.6f) {
+                        uint lineColor = fuse > ArenaEventData.BombTelegraphSeconds ? 0x2030A0FFu : fuse > 0 ? 0x5030A0FFu : 0xB030A0FFu;
+                        float half = zoom * ArenaEventData.BombLineHalfWidth, reach = zoom * 400f;
+                        drawList.AddRectFilled(point - new Vector2(reach, half), point + new Vector2(reach, half), lineColor);
+                        drawList.AddRectFilled(point - new Vector2(half, reach), point + new Vector2(half, reach), lineColor);
+                    }
                     if(fuse > 0) {
-                        Dot(point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: explodes for 30,000.");
-                    } else if(fuse > -0.6f) {
-                        drawList.AddCircleFilled(point, big * 2.5f, 0x8030A0FF, 24);
+                        Dot(point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
                     }
                     break;
                 case ReplayMarkerKind.BombOrb:
