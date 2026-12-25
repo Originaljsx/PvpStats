@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Fixed the Advanced scoreboard: ticking it now shows all of its columns (shielding, Effective HP Restored, Damage Mitigated) and keeps Time on Crystal. The checkbox is on its own line, the window fits itself when the columns change, and it no longer grows each time you come back to a tab at a UI scale above 100%.",
+  "Changelog": "* The Advanced scoreboard checkbox is now called Advanced and sits to the right of the team icons.",
   "Tags": [
     "pvp",
     "statistics"
