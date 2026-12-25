@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: the Healing Reduced column is now hidden unless you tick the new Healing Reduced box above the scoreboard. Replay: bombs no longer draw a cast ring on top of their fuse.",
+  "Changelog": "* Scoreboard: the extra columns (shielding, Effective HP Restored, Damage Mitigated) and their options are now behind an Advanced scoreboard checkbox next to the team filter. It is off by default: tick it once to get them back. Also a switch under Performance to stop recording the extra data. Brings in CC Stats 2.8.0.0.",
   "Tags": [
     "pvp",
     "statistics"
