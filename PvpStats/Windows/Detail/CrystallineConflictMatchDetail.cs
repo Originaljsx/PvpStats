@@ -99,6 +99,9 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     //matches recorded before overheal was tracked have no effective healing
     private bool _hasEffectiveHealing;
     private bool _hasHealingReduced;
+    //the match has data for the columns the game does not give: shielding, effective healing, damage mitigated and so on
+    private bool _hasAdvancedData;
+    private bool AdvancedScoreboard => Plugin.Configuration.ShowAdvancedScoreboardCC ?? false;
     //the Healing Reduced column is off unless ticked
     private bool ShowHealingReduced => _hasHealingReduced && (Plugin.Configuration.ShowHealingReducedCC ?? false);
     //arena events: eruption, turbulence, pneumatic parade, heat wave, sandpit creatures
@@ -218,27 +221,8 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         if(Match.IsSpectated || Match.Flags.HasFlag(CCValidationFlag.InvalidDirector)) {
             _timeline = null;
         }
+        LoadAdvancedScoreboard();
         if(_timeline != null) {
-            //these go by fixed values per status, which a game patch can change
-            bool validated = !Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
-            _mitigation = validated ? _timeline.PlayerMitigationAnalytics : null;
-            _amplification = validated ? _timeline.PlayerAmplificationAnalytics : null;
-            if(_mitigation != null) {
-                foreach(var player in Match.Players ?? []) {
-                    if(player.Team is not { } team || !_mitigation.TryGetValue(player.Alias, out var playerMitigation)) continue;
-                    _teamMitigation[team] = _teamMitigation.GetValueOrDefault(team) + playerMitigation.Mitigated;
-                    _teamMitigationGuard[team] = _teamMitigationGuard.GetValueOrDefault(team) + MitigationData.GuardShare(playerMitigation.Statuses);
-                }
-            }
-            _healing = _timeline.PlayerHealingAnalytics;
-            if(_healing != null) {
-                _hasEffectiveHealing = _healing.Values.Any(x => x.EffectiveSources != null);
-                _hasHealingReduced = validated && _healing.Values.Any(x => x.ReducedStatuses != null);
-                foreach(var player in Match.Players ?? []) {
-                    if(player.Team is not { } team || !_healing.TryGetValue(player.Alias, out var playerHealing)) continue;
-                    _teamRecuperate[team] = _teamRecuperate.GetValueOrDefault(team) + HealingData.CommonShare(playerHealing.Sources);
-                }
-            }
             _eventFilters = new() {
                 {typeof(GenericMatchEvent), true },
                 {typeof(KnockoutEvent), true },
@@ -427,20 +411,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             //    }
             //}
 
-            //setup shield analysis
-            _shields = _timeline.PlayerShieldAnalytics;
-            if(_shields != null) {
-                foreach(var player in Match.Players ?? []) {
-                    if(player.Team is not { } team || !_shields.TryGetValue(player.Alias, out var playerShields)) continue;
-                    if(!_teamShields.TryGetValue(team, out var teamShields)) {
-                        teamShields = new();
-                        _teamShields[team] = teamShields;
-                    }
-                    teamShields.Given += playerShields.Given;
-                    teamShields.Effective += playerShields.Effective;
-                    teamShields.Absorbed += playerShields.Absorbed;
-                }
-            }
 
             //add action icons and names to cache
             void addActionToCache(uint actionKey) {
@@ -819,6 +789,27 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         ImGui.Checkbox("###showTeamRows", ref ShowTeamRows);
         ImGui.SameLine();
         ImGui.Text("Show team totals");
+        using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
+            ImGui.SameLine();
+        }
+        _teamQuickFilter.Draw();
+        if(_hasAdvancedData) {
+            using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
+                ImGui.SameLine();
+            }
+            bool advanced = AdvancedScoreboard;
+            if(ImGui.Checkbox("Advanced scoreboard", ref advanced)) {
+                Plugin.Configuration.ShowAdvancedScoreboardCC = advanced;
+                Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
+                LoadAdvancedScoreboard();
+                _triggerScoreboardSort = true;
+            }
+            ImGuiHelper.HelpMarker("Tick to add the columns the plugin works out itself, beyond what the game's scoreboard gives: shielding, effective HP restored, damage mitigated and healing reduced, with their options.");
+        }
+
+        if(_mitigation != null || _amplification != null || _hasHealingReduced || _healing != null) {
+            ImGui.NewLine();
+        }
         if(_mitigation != null) {
             using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
                 ImGui.SameLine();
@@ -866,10 +857,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             }
             ImGuiHelper.HelpMarker("Every job has Recuperate and Standard-issue Elixir. Untick to leave what those two restored out of HP Restored and Effective HP Restored.\n\nHover a player's HP Restored to see where it came from.");
         }
-        using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
-            ImGui.SameLine();
-        }
-        _teamQuickFilter.Draw();
 
         var tableFlags = ImGuiTableFlags.Sortable | ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable | ImGuiTableFlags.ScrollX | ImGuiTableFlags.NoSavedSettings | ImGuiTableFlags.PadOuterX;
         if(Plugin.Configuration.StretchScoreboardColumns ?? false) {
@@ -893,7 +880,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         ImGui.TableSetupColumn("Damage Taken", widthStyle, ImGuiHelpers.GlobalScale * 65f, (uint)ScoreboardColumn.DamageTaken);
         ImGui.TableSetupColumn("HP Restored", widthStyle, ImGuiHelpers.GlobalScale * 65f, (uint)ScoreboardColumn.HPRestored);
         if(_hasEffectiveHealing) {
-            ImGui.TableSetupColumn("Effective HP Restored", widthStyle, ImGuiHelpers.GlobalScale * 80f, (uint)ScoreboardColumn.HPRestoredEffective);
+            ImGui.TableSetupColumn("Effective HP Restored", widthStyle, ImGuiHelpers.GlobalScale * 85f, (uint)ScoreboardColumn.HPRestoredEffective);
         }
         if (drawShields) {
             ImGui.TableSetupColumn("Total Shielding", widthStyle, ImGuiHelpers.GlobalScale * 70f, (uint)ScoreboardColumn.ShieldGiven);
@@ -1555,6 +1542,62 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
         if(help != null) {
             ImGuiHelper.HelpMarker(help);
+        }
+    }
+
+    /// <summary>
+    /// Loads what the scoreboard's extra columns and options need. Nothing is
+    /// loaded unless "Advanced scoreboard" is ticked, so everything that hangs
+    /// off these stays hidden.
+    /// </summary>
+    private void LoadAdvancedScoreboard() {
+        _mitigation = null;
+        _amplification = null;
+        _healing = null;
+        _shields = null;
+        _hasEffectiveHealing = false;
+        _hasHealingReduced = false;
+        _teamMitigation.Clear();
+        _teamMitigationGuard.Clear();
+        _teamRecuperate.Clear();
+        _teamShields.Clear();
+        _hasAdvancedData = _timeline != null && (_timeline.PlayerShieldAnalytics != null || _timeline.PlayerMitigationAnalytics != null || _timeline.PlayerHealingAnalytics != null);
+        if(_timeline == null || !AdvancedScoreboard) {
+            return;
+        }
+
+        //these go by fixed values per status, which a game patch can change
+        bool validated = !Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
+        _mitigation = validated ? _timeline.PlayerMitigationAnalytics : null;
+        _amplification = validated ? _timeline.PlayerAmplificationAnalytics : null;
+        if(_mitigation != null) {
+            foreach(var player in Match.Players ?? []) {
+                if(player.Team is not { } team || !_mitigation.TryGetValue(player.Alias, out var playerMitigation)) continue;
+                _teamMitigation[team] = _teamMitigation.GetValueOrDefault(team) + playerMitigation.Mitigated;
+                _teamMitigationGuard[team] = _teamMitigationGuard.GetValueOrDefault(team) + MitigationData.GuardShare(playerMitigation.Statuses);
+            }
+        }
+        _healing = _timeline.PlayerHealingAnalytics;
+        if(_healing != null) {
+            _hasEffectiveHealing = _healing.Values.Any(x => x.EffectiveSources != null);
+            _hasHealingReduced = validated && _healing.Values.Any(x => x.ReducedStatuses != null);
+            foreach(var player in Match.Players ?? []) {
+                if(player.Team is not { } team || !_healing.TryGetValue(player.Alias, out var playerHealing)) continue;
+                _teamRecuperate[team] = _teamRecuperate.GetValueOrDefault(team) + HealingData.CommonShare(playerHealing.Sources);
+            }
+        }
+        _shields = _timeline.PlayerShieldAnalytics;
+        if(_shields != null) {
+            foreach(var player in Match.Players ?? []) {
+                if(player.Team is not { } team || !_shields.TryGetValue(player.Alias, out var playerShields)) continue;
+                if(!_teamShields.TryGetValue(team, out var teamShields)) {
+                    teamShields = new();
+                    _teamShields[team] = teamShields;
+                }
+                teamShields.Given += playerShields.Given;
+                teamShields.Effective += playerShields.Effective;
+                teamShields.Absorbed += playerShields.Absorbed;
+            }
         }
     }
 
