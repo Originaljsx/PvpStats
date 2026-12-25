@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: the extra columns (shielding, Effective HP Restored, Damage Mitigated) and their options are now behind an Advanced scoreboard checkbox next to the team filter. It is off by default: tick it once to get them back. Also a switch under Performance to stop recording the extra data. Brings in CC Stats 2.8.0.0.",
+  "Changelog": "* Fixed the match window opening far too wide with the Name column stretched, and the Advanced scoreboard checkbox being pushed off the right edge. The checkbox is now next to Show team totals.",
   "Tags": [
     "pvp",
     "statistics"
