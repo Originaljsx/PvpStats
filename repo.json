@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.8.0.5",
+    "AssemblyVersion": "2.8.0.6",
     "Description": "An unofficial fork of PvP Tracker (PvpStats) by SaMo. Adds Crystalline Conflict replays, Total and Effective Shielding, Damage Mitigated, defensive and crowd control actions on the timeline, and MP / Guard on knockouts. Installs alongside the official plugin and keeps its own match database, copied from the official one the first time it runs. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker fork with match replays, shield tracking and knockout details.",
-    "Changelog": "* Replay: every player's limit gauge is shown under their MP. It turns yellow when the limit break is ready. Only for matches played after this update, and the team lists have to be showing on your HUD.\n* Replay: Volcanic Heart bombs show the circle they land in and the cross they explode in.\n* Replay: casts by arena creatures show their names.",
+    "Changelog": "* Clockwork Castletown trick floors: the ten mats show in the replay and turn red when they flip, and a flip that throws someone gets a timeline line. The replay checkbox for arena events is now called Events. Matches played from this version on.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798224305,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.5/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.5/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.5/latest.zip"
+    "LastUpdate": 1798250993,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.6/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.6/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.6/latest.zip"
   }
 ]
