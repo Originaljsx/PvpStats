@@ -51,12 +51,29 @@ internal sealed class WebsiteService : IDisposable {
         _client?.Dispose();
     }
 
+    /// <summary>Whether there is a question the player has not answered yet.</summary>
+    internal bool HasQuestion => Available && (_plugin.Configuration.ShareMatchesCC == null
+        || (_plugin.Configuration.ShareMatchesCC == true && _plugin.Configuration.ShareDetailsCC == null));
+
     /// <summary>Turns sharing on from now on, or off. Matches from before stay until asked for.</summary>
     internal void SetSharing(bool share) {
         _plugin.Configuration.ShareMatchesCC = share;
-        if(share) _plugin.Configuration.ShareMatchesFrom ??= DateTime.UtcNow;
+        if(share) {
+            _plugin.Configuration.ShareMatchesFrom ??= DateTime.UtcNow;
+            _plugin.Configuration.ShareDetailsCC ??= true;
+        }
         Save();
         if(share) SendNew();
+    }
+
+    /// <summary>Whether the Advanced columns and the 2D replay go along. Turning it on sends them for matches already sent.</summary>
+    internal void SetDetails(bool share) {
+        _plugin.Configuration.ShareDetailsCC = share;
+        Save();
+        if(share) Run(async client => {
+            await Mark(x => x.IsShared, false);
+            await Send(client);
+        });
     }
 
     internal void SendPast() {
@@ -140,10 +157,11 @@ internal sealed class WebsiteService : IDisposable {
                 //turned off half way
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
                 Status = $"Sending {sent} of {waiting.Count}...";
+                var content = await Contents(batch);
                 List<WebsiteResult> results;
                 for(int tries = 0; ; tries++) {
                     try {
-                        results = await client.Upload(token, batch.Select(WebsiteMatch.Create), _cancel.Token);
+                        results = await client.Upload(token, content, _cancel.Token);
                         break;
                     } catch(WebsiteException e) when(e.Status == HttpStatusCode.TooManyRequests && tries < 5) {
                         Status = $"Sent {sent} of {waiting.Count}. The website is busy, so the rest follows in a minute.";
@@ -192,6 +210,19 @@ internal sealed class WebsiteService : IDisposable {
         return _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches
             .Where(x => WebsiteMatch.IsShareable(x) && x.MatchEndTime!.Value.ToUniversalTime() >= season).ToList());
     }
+
+    private Task<List<object>> Contents(CrystallineConflictMatch[] matches) =>
+        _plugin.DataQueue.QueueDataOperation(() => matches.Select(x => {
+            if(_plugin.Configuration.ShareDetailsCC == true) {
+                try {
+                    return WebsiteMatch.Create(x, _plugin.CCCache.GetTimeline(x));
+                } catch(Exception e) {
+                    //the scoreboard is still worth sending
+                    _plugin.Log.Error(e, $"Website: could not read the replay of match {x.Id}.");
+                }
+            }
+            return WebsiteMatch.Create(x, null);
+        }).ToList());
 
     //looks the matches up again, so nothing changed on them while they were being sent is lost
     private async Task Mark(Func<CrystallineConflictMatch, bool> which, bool shared) =>

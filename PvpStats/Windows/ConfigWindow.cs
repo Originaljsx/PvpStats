@@ -713,6 +713,11 @@ internal class ConfigWindow : Window {
         ImGuiHelper.HelpMarker(ShareWindow.WhatIsSent);
 
         if(share) {
+            bool details = _plugin.Configuration.ShareDetailsCC ?? false;
+            if(ImGui.Checkbox("Include the Advanced columns and the 2D replay", ref details)) {
+                website.SetDetails(details);
+            }
+            ImGuiHelper.HelpMarker("Matches without them show the game's own scoreboard. Turning this on sends this season's matches again once, with them included.");
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
             ImGui.TextWrapped("It goes in the text of your character profile. It shows the website that the character is yours. " +

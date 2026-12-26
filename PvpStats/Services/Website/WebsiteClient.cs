@@ -22,8 +22,8 @@ public record WebsiteResult(string? ClientId, string Status, string? Reason);
 
 /// <summary>The calls the website takes. Knows nothing of the game or the plugin.</summary>
 public sealed class WebsiteClient : IDisposable {
-    /// <summary>Most matches the website takes at once.</summary>
-    public const int BatchSize = 50;
+    /// <summary>Matches sent at once. The website takes 50, but with their replays that is a lot to send.</summary>
+    public const int BatchSize = 20;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     //names are sent as they are written: the web defaults would turn Astra into astra

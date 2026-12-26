@@ -1,14 +1,16 @@
 using PvpStats.Types.Match;
+using PvpStats.Types.Match.Timeline;
 using System;
 using System.Linq;
 
 namespace PvpStats.Services.Website;
 
 /// <summary>
-/// A match as the website takes it: the final scoreboard and nothing else.
-/// Account and content IDs, chat, timelines and replays are never part of it.
+/// A match as the website takes it: the final scoreboard and, for players who
+/// agreed to it, the Advanced columns and the 2D replay. Account and content
+/// IDs and chat are never part of it.
 /// </summary>
-public static class WebsiteMatch {
+internal static class WebsiteMatch {
     private const int PlayerCount = 10;
 
     /// <summary>Whether a match can be shared: ranked, finished, and with a full scoreboard.</summary>
@@ -21,8 +23,10 @@ public static class WebsiteMatch {
         && post.Teams.Values.Sum(x => x.PlayerStats.Count) == PlayerCount
         && post.Teams.Values.All(x => x.PlayerStats.All(y => y.Player is not null && y.Job != null && y.Team != null));
 
-    public static object Create(CrystallineConflictMatch match) {
+    /// <param name="timeline">Null to send only the game's own scoreboard.</param>
+    public static object Create(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline) {
         var post = match.PostMatch!;
+        var rows = post.Teams.Values.SelectMany(x => x.PlayerStats).ToList();
         var after = post.RankAfter;
         return new {
             clientId = match.Id.ToString(),
@@ -47,7 +51,8 @@ public static class WebsiteMatch {
                     credit = after.Credit,
                 },
             },
-            players = post.Teams.Values.SelectMany(x => x.PlayerStats).Select(x => new {
+            replay = WebsiteDetails.Replay(match, timeline, [.. rows.Select(x => x.Player!)]),
+            players = rows.Select(x => new {
                 name = x.Player!.Name,
                 world = x.Player.HomeWorld,
                 team = TeamName(x.Team),
@@ -61,6 +66,7 @@ public static class WebsiteMatch {
                 damageTaken = x.DamageTaken,
                 hpRestored = x.HPRestored,
                 crystalS = Seconds(x.TimeOnCrystal),
+                advanced = WebsiteDetails.Advanced(match, timeline, x.Player),
             }).ToArray(),
         };
     }

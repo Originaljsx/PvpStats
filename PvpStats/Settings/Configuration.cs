@@ -33,6 +33,8 @@ public class Configuration : IPluginConfiguration {
     public bool? ShareMatchesCC { get; set; }
     //only matches that ended after this are sent
     public DateTime? ShareMatchesFrom { get; set; }
+    //whether the Advanced columns and the 2D replay go along. null until the player has answered
+    public bool? ShareDetailsCC { get; set; }
     //what the website knows this install by. whoever has it can send and delete matches in the player's name
     public string? WebsiteToken { get; set; }
     //only set by hand, to test against another website

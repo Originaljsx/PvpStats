@@ -360,7 +360,7 @@ public sealed class Plugin : IDalamudPlugin {
         Configuration.LastPluginVersion = currentVersion?.ToString() ?? "0.0.0.0";
         Configuration.Save();
         Website.SendNew();
-        if(Website.Available && Configuration.ShareMatchesCC == null) {
+        if(Website.HasQuestion) {
             WindowManager.OpenShareWindow();
         }
         Log2.Information("PvP Tracker initialized.");

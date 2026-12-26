@@ -49,6 +49,8 @@ In a Crystalline Conflict match's details:
 2. Copy your link into your character's Lodestone profile and save it.
 3. Press **Check**. Your ranked matches from this season are sent, and new ones follow after each match. You can take the link out again.
 
+A match is sent with its scoreboard, the Advanced columns and the 2D replay, so its page on the website looks like the match details in the plugin. To send only the game's own scoreboard, untick **Include the Advanced columns and the 2D replay**.
+
 Everyone in a shared match is shown with their character name. Verifying a character also shows its credit. **Delete my data** in the same place removes what you sent.
 
 ## Good to know
