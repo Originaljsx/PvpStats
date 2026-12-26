@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Matches where someone left now upload to the website, with the leaver marked as left. This season's skipped ones upload on their own after you update.",
+  "Changelog": "* Replay: everyone's limit gauge should now show, not just your own.\n* Replay: Red Sands heat waves show each healing circle, and the 50% creatures only show while they are up, with their range.\n* The gauges and healing circles only apply to new matches.",
   "Tags": [
     "pvp",
     "statistics"
