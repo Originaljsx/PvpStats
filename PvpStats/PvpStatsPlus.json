@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Fan Dance now shows on the Crystalline Conflict timeline with the other defensives. Only applies to new matches.\n* Shorter help text for the Advanced scoreboard and website settings.",
+  "Changelog": "* Matches where someone left now upload to the website, with the leaver marked as left. This season's skipped ones upload on their own after you update.",
   "Tags": [
     "pvp",
     "statistics"
