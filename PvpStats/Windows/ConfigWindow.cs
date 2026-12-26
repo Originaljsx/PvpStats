@@ -714,14 +714,14 @@ internal class ConfigWindow : Window {
 
         if(share) {
             bool details = _plugin.Configuration.ShareDetailsCC ?? false;
-            if(ImGui.Checkbox("Include the Advanced columns and the 2D replay", ref details)) {
+            if(ImGui.Checkbox("Include advanced stats and 2D replays", ref details)) {
                 website.SetDetails(details);
             }
-            ImGuiHelper.HelpMarker("Matches without them show the game's own scoreboard. Turning this on sends this season's matches again once, with them included.");
+            ImGuiHelper.HelpMarker("Without these, matches only show the default scoreboard. Turning this on uploads this season's matches again to add them.");
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
-            ImGui.TextWrapped("It goes in the text of your character profile. It shows the website that the character is yours. " +
-                "Use the same link for all your characters.");
+            ImGui.TextWrapped("Paste it into your character profile text. This proves the character is yours. " +
+                "The same link works for all your characters.");
             if(website.Link is { } link) {
                 ImGui.SetNextItemWidth(330f * ImGuiHelpers.GlobalScale);
                 ImGui.InputText("##WebsiteLink", ref link, 200, ImGuiInputTextFlags.ReadOnly | ImGuiInputTextFlags.AutoSelectAll);
@@ -745,8 +745,8 @@ internal class ConfigWindow : Window {
 
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
-            ImGui.TextWrapped("Once the link is saved in the profile, press Check. Your ranked matches from this season are then sent on their own. " +
-                "It also shows the character's credit on the website. Nothing there shows which characters belong to the same player.");
+            ImGui.TextWrapped("Save your profile, then press Check. Your ranked matches from this season will upload and your credit will show on the website. " +
+                "Your characters aren't linked to each other publicly.");
             foreach(var (alias, page) in website.Characters) {
                 using var id = ImRaii.PushId(alias.FullName);
                 if(page != null) {
@@ -768,14 +768,14 @@ internal class ConfigWindow : Window {
                 }
             }
             if(website.Unsent > 0) {
-                ImGui.Text($"{website.Unsent} {(website.Unsent == 1 ? "match" : "matches")} from this season not sent.");
+                ImGui.Text($"{website.Unsent} {(website.Unsent == 1 ? "match" : "matches")} from this season not uploaded.");
                 ImGui.SameLine();
                 using(ImRaii.Disabled(busy)) {
-                    if(ImGui.Button("Send now")) {
+                    if(ImGui.Button("Upload now")) {
                         website.SendPast();
                     }
                 }
-                ImGuiHelper.HelpMarker("Sends them without verifying a character. Its credit is not shown until you do.");
+                ImGuiHelper.HelpMarker("Uploads them without verifying. Your credit won't show until you verify.");
             }
         }
         if(website.Status != "") {
@@ -789,8 +789,8 @@ internal class ConfigWindow : Window {
                 website.DeleteData();
             }
         }
-        ImGuiHelper.HelpMarker("Hold Ctrl to press this. Turns sharing off and deletes what you sent from the website. " +
-            "Matches another player also sent stay there, with your name in them. Nothing on this PC is deleted.");
+        ImGuiHelper.HelpMarker("Hold Ctrl to click. Turns off sharing and deletes your uploads from the website. " +
+            "Matches someone else also uploaded stay up, with your name in them. Your local match history isn't affected.");
     }
 
     private void DrawMiscSettings() {

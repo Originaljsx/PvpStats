@@ -43,15 +43,15 @@ In a Crystalline Conflict match's details:
 * **Replay**: scroll to zoom, drag to move the map, click a player to select them.
 
 ## Website
-[ccstats.vercel.app](https://ccstats.vercel.app) has standings, player profiles and match history for ranked Crystalline Conflict. It is opt in: nothing is sent unless you say yes.
+[ccstats.vercel.app](https://ccstats.vercel.app) has standings, player profiles and match history for ranked Crystalline Conflict. Sharing is off by default.
 
-1. Turn on sharing when the plugin asks, or under Settings > Website.
-2. Copy your link into your character's Lodestone profile and save it.
-3. Press **Check**. Your ranked matches from this season are sent, and new ones follow after each match. You can take the link out again.
+1. Turn on sharing when the plugin asks, or in Settings > Website.
+2. Paste your link into your character's Lodestone profile and save it.
+3. Press **Check**. Your ranked matches from this season upload, and new ones upload after each match. You can remove the link once you're verified.
 
-A match is sent with its scoreboard, the Advanced columns and the 2D replay, so its page on the website looks like the match details in the plugin. To send only the game's own scoreboard, untick **Include the Advanced columns and the 2D replay**.
+Uploads include advanced stats and the 2D replay. To upload only the default scoreboard, untick **Include advanced stats and 2D replays**.
 
-Everyone in a shared match is shown with their character name. Verifying a character also shows its credit. **Delete my data** in the same place removes what you sent.
+All ten players' character names are public. Credit only shows for verified characters. **Delete my data** removes your uploads.
 
 ## Good to know
 * Shield numbers are estimates. The game only reports shields as a whole percent of max HP, so a single barrier can be off by a few hundred HP; totals even out.

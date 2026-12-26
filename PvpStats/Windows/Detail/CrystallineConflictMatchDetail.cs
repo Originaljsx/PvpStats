@@ -821,7 +821,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _triggerScoreboardSort = true;
                 _scoreboardRefit = 2;
             }
-            ImGuiHelper.HelpMarker("Tick to add the columns the plugin works out itself, beyond what the game's scoreboard gives: shielding, effective HP restored, damage mitigated and healing reduced, with their options.");
+            ImGuiHelper.HelpMarker("Adds shielding, effective HP restored, damage mitigated and healing reduced, with extra options.");
         }
 
         if(_mitigation != null || _amplification != null || _hasHealingReduced || _healing != null) {
@@ -837,7 +837,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _triggerScoreboardSort = true;
                 Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
             }
-            ImGuiHelper.HelpMarker("Every job has Guard. Untick to leave what Guard prevented out of Damage Mitigated.");
+            ImGuiHelper.HelpMarker("Includes damage prevented by Guard, which every job has.");
         }
         if(_amplification != null) {
             using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
@@ -849,7 +849,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _triggerScoreboardSort = true;
                 Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
             }
-            ImGuiHelper.HelpMarker("Tick to add to each player's Damage Dealt the extra damage other players dealt because of that player's damage amplifications: a Toxikon or Chain Stratagem on an enemy, an Embolden or Frontline March on an ally.\n\nNothing is taken off the players who dealt it, and a player's own hits are not counted twice. Team totals do not change. Covers direct hits only, not damage over time.\n\nHover a player's Damage Dealt to see what each amplification added.");
+            ImGuiHelper.HelpMarker("Adds the extra damage other players dealt because of this player's buffs and debuffs, like Toxikon, Chain Stratagem, Embolden or Frontline March.\n\nIt isn't removed from the players who dealt it, and team totals stay the same. Direct hits only, no damage over time.\n\nHover Damage Dealt for a breakdown.");
         }
         if(_hasHealingReduced) {
             using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
@@ -861,7 +861,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _scoreboardRefit = 2;
                 Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
             }
-            ImGuiHelper.HelpMarker("Tick to add the Healing Reduced column: the healing a player's Sole Survivor, Biolytic or Clawed Muse took away from enemies.");
+            ImGuiHelper.HelpMarker("Adds a column for enemy healing cut by a player's Sole Survivor, Biolytic or Clawed Muse.");
         }
         if(_healing != null) {
             using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
@@ -873,7 +873,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _triggerScoreboardSort = true;
                 Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
             }
-            ImGuiHelper.HelpMarker("Every job has Recuperate and Standard-issue Elixir. Untick to leave what those two restored out of HP Restored and Effective HP Restored.\n\nHover a player's HP Restored to see where it came from.");
+            ImGuiHelper.HelpMarker("Includes healing from Recuperate and Standard-issue Elixir, which every job has.\n\nHover HP Restored for a breakdown.");
         }
 
         var tableFlags = ImGuiTableFlags.Sortable | ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable | ImGuiTableFlags.ScrollX | ImGuiTableFlags.NoSavedSettings | ImGuiTableFlags.PadOuterX;
@@ -947,25 +947,25 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
         if(_hasEffectiveHealing && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Effective HP\nRestored");
-            ImGuiHelper.WrappedTooltip("HP Restored without the overheal: each heal counts only for the HP its target was missing.\n\nGoes by the HP your client had for the target when the heal landed, so it can be off by a few percent.");
+            ImGuiHelper.WrappedTooltip("HP Restored minus overhealing.\n\nBased on the HP your client had for the target when the heal landed, so it can be off by a few percent.");
         }
         if (drawShields) {
             if(ImGui.TableNextColumn()) {
                 ImGuiHelper.DrawTableHeader("Total\nShielding");
-                ImGuiHelper.WrappedTooltip("Every barrier the player cast, on anyone, whether or not it absorbed anything.\n\nWorked out from each player's shield gauge, which the game only gives as a whole percentage of max HP, so a single barrier can be off by a few hundred HP.");
+                ImGuiHelper.WrappedTooltip("All barriers the player cast on anyone, including unused ones.\n\nEstimated from the shield gauge, which the game only gives as a whole percent of max HP. A single barrier can be off by a few hundred HP.");
             }
             if(ImGui.TableNextColumn()) {
                 ImGuiHelper.DrawTableHeader("Effective\nShielding");
-                ImGuiHelper.WrappedTooltip("Damage absorbed by barriers the player cast, on anyone.");
+                ImGuiHelper.WrappedTooltip("Damage absorbed by barriers the player cast on anyone.");
             }
         }
         if(_mitigation != null && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Damage\nMitigated");
-            ImGuiHelper.WrappedTooltip("Damage prevented by the player's damage reductions, on anyone: their own Guard or Chiten, a Phalanx on the party, a Horrid Roar on an enemy.\n\nWorked out per hit from the damage that got through. Hits that Mesotes nullified count as what that action usually does. Covers direct hits only, not damage over time.");
+            ImGuiHelper.WrappedTooltip("Damage prevented by the player's damage reductions, such as Guard, Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated per hit from the damage that got through. Hits nullified by Mesotes count as that action's usual damage. Direct hits only, no damage over time.");
         }
         if(ShowHealingReduced && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Healing\nReduced");
-            ImGuiHelper.WrappedTooltip("Healing on enemies that the player's healing reductions took away: Sole Survivor (Plunge), Biolytic (Biolysis) and Clawed Muse, 15% each.\n\nWorked out from each heal that landed on a player with one of them. Heals they do not cut, such as Standard-issue Elixir and heals that come from damage dealt, are left out. Overheal is not taken off.");
+            ImGuiHelper.WrappedTooltip("Enemy healing cut by the player's Sole Survivor (Plunge), Biolytic (Biolysis) and Clawed Muse, 15% each.\n\nCalculated from each heal that landed on an affected player, overhealing included. Standard-issue Elixir and heals that come from damage dealt aren't reduced, so they don't count.");
         }
         if(ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Time on\nCrystal");

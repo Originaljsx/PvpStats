@@ -8,9 +8,9 @@ namespace PvpStats.Windows;
 /// <summary>Asks once whether to share ranked matches. Closing it without an answer asks again next time.</summary>
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
-        "Sent, for your ranked Crystalline Conflict matches from this season on: the scoreboard with the Advanced columns, the 2D replay, and your own rank after the match.\n\n" +
-        "Everyone in those matches is shown with their character name, you included.\n\n" +
-        "Not sent: chat, account IDs, or any other game mode.";
+        "Uploads the scoreboard, advanced stats, 2D replay and your rank for ranked Crystalline Conflict matches from this season.\n\n" +
+        "All ten players' character names are public on the website.\n\n" +
+        "Chat, account IDs and other game modes are never uploaded.";
 
     private readonly Plugin _plugin;
 
@@ -28,12 +28,12 @@ internal class ShareWindow : Window {
             DrawDetailsQuestion();
             return;
         }
-        ImGui.TextWrapped("PvP Tracker Plus has a website, ccstats.vercel.app, with standings, player profiles and match history. Do you want to be on it?");
+        ImGui.TextWrapped("Upload your ranked matches to ccstats.vercel.app? It has standings, player profiles and match history.");
         ImGui.Spacing();
         ImGui.TextWrapped(WhatIsSent);
         ImGui.Spacing();
-        ImGui.TextWrapped("If you share, you get a link to put in your Lodestone profile. Once that is checked, your matches from this season are sent too. " +
-            "You can stop or delete what you sent at any time under Settings, Website.");
+        ImGui.TextWrapped("To verify your character, you'll get a link to put in your Lodestone profile. Matches you already played this season upload after that. " +
+            "You can turn this off or delete your data in Settings > Website.");
         ImGui.Spacing();
         var size = new Vector2(120f, 0f) * ImGuiHelpers.GlobalScale;
         if(ImGui.Button("Share", size)) Answer(true);
@@ -43,15 +43,15 @@ internal class ShareWindow : Window {
 
     //for players who agreed to share before replays were part of it
     private void DrawDetailsQuestion() {
-        ImGui.TextWrapped("You share your ranked matches on ccstats.vercel.app. The website can now also show the Advanced columns and the 2D replay of a match, with where all ten players moved.");
+        ImGui.TextWrapped("ccstats.vercel.app now supports advanced stats and 2D replays. Replays show where all ten players moved.");
         ImGui.Spacing();
-        ImGui.TextWrapped("Do you want to send those too? Your matches from this season are then sent again once, with them included. " +
-            "Everyone in a match is now shown with their character name, you included.");
+        ImGui.TextWrapped("Upload them too? Your matches from this season will be uploaded again to add them. " +
+            "All ten players' character names are now public on the website.");
         ImGui.Spacing();
-        ImGui.TextWrapped("You can change this at any time under Settings, Website.");
+        ImGui.TextWrapped("You can change this in Settings > Website.");
         ImGui.Spacing();
         var size = new Vector2(120f, 0f) * ImGuiHelpers.GlobalScale;
-        if(ImGui.Button("Send them", size)) AnswerDetails(true);
+        if(ImGui.Button("Upload them", size)) AnswerDetails(true);
         ImGui.SameLine();
         if(ImGui.Button("Scoreboard only", size)) AnswerDetails(false);
     }

@@ -98,7 +98,7 @@ internal sealed class WebsiteService : IDisposable {
             Save();
         }
         await Send(client);
-        Status = $"{alias.Name} is verified and on the website. You can take the link out of the profile.";
+        Status = $"{alias.Name} is verified. You can remove the link from your profile.";
     });
 
     internal void DeleteData() => Run(async client => {
@@ -110,7 +110,7 @@ internal sealed class WebsiteService : IDisposable {
         Save();
         await Mark(x => x.IsShared, false);
         await Load(client);
-        Status = "Your data was deleted from the website, and sharing is off.";
+        Status = "Your website data was deleted and sharing is off.";
     });
 
     private void Run(Func<WebsiteClient, Task> work) {
@@ -137,7 +137,7 @@ internal sealed class WebsiteService : IDisposable {
                 }
             } catch(Exception e) {
                 _plugin.Log.Error(e, "Website: failed.");
-                Status = "Something went wrong. The details are in /xllog.";
+                Status = "Something went wrong. Check /xllog for details.";
             }
         });
     }
@@ -156,7 +156,7 @@ internal sealed class WebsiteService : IDisposable {
             foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
                 //turned off half way
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
-                Status = $"Sending {sent} of {waiting.Count}...";
+                Status = $"Uploading {sent}/{waiting.Count}...";
                 var content = await Contents(batch);
                 List<WebsiteResult> results;
                 for(int tries = 0; ; tries++) {
@@ -164,7 +164,7 @@ internal sealed class WebsiteService : IDisposable {
                         results = await client.Upload(token, content, _cancel.Token);
                         break;
                     } catch(WebsiteException e) when(e.Status == HttpStatusCode.TooManyRequests && tries < 5) {
-                        Status = $"Sent {sent} of {waiting.Count}. The website is busy, so the rest follows in a minute.";
+                        Status = $"Uploaded {sent}/{waiting.Count}. The website is busy, retrying in a minute.";
                         await Task.Delay(TimeSpan.FromMinutes(1), _cancel.Token);
                     }
                 }
@@ -176,7 +176,7 @@ internal sealed class WebsiteService : IDisposable {
                 await Mark(x => accepted.Contains(x.Id.ToString()), true);
                 sent += accepted.Count;
             }
-            Status = $"Sent {sent} {(sent == 1 ? "match" : "matches")}.";
+            Status = $"Uploaded {sent} {(sent == 1 ? "match" : "matches")}.";
         }
         await Load(client);
     }

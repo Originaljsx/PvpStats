@@ -65,7 +65,7 @@ public sealed class WebsiteClient : IDisposable {
         try {
             return await response.Content.ReadFromJsonAsync<T>(Json, cancel) ?? throw new JsonException();
         } catch(JsonException) {
-            throw new WebsiteException(response.StatusCode, "The website sent an answer that makes no sense.");
+            throw new WebsiteException(response.StatusCode, "Got an unexpected response from the website.");
         }
     }
 
@@ -77,7 +77,7 @@ public sealed class WebsiteClient : IDisposable {
         try {
             response = await _http.SendAsync(request, cancel);
         } catch(Exception e) when(e is HttpRequestException || (e is TaskCanceledException && !cancel.IsCancellationRequested)) {
-            throw new WebsiteException(null, "The website could not be reached.");
+            throw new WebsiteException(null, "Couldn't reach the website.");
         }
         if(response.IsSuccessStatusCode) return response;
         using(response) {
@@ -87,7 +87,7 @@ public sealed class WebsiteClient : IDisposable {
             } catch(Exception e) when(e is JsonException or NotSupportedException) {
                 //not from the website itself, so there is only the status
             }
-            throw new WebsiteException(response.StatusCode, reason ?? $"The website answered {(int)response.StatusCode}.");
+            throw new WebsiteException(response.StatusCode, reason ?? $"Website error {(int)response.StatusCode}.");
         }
     }
 
