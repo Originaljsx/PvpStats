@@ -1692,7 +1692,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         ImGui.SameLine();
         DrawPlayer(mEvent.Victim, false, mEvent.VictimSnapshot);
         ImGui.SameLine();
-        ImGui.Text(".");
         DrawKnockoutResources(mEvent);
     }
 
@@ -1952,7 +1951,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
 
         ImGui.SameLine();
         if(mEvent.EffectTime != null) {
-            ImGui.Text($". ");
+            ImGui.Text($" ");
         } else {
             ImGui.Text($"...");
         }
