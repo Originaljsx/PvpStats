@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: everyone's limit gauge should now show, not just your own.\n* Replay: Red Sands heat waves show each healing circle, and the 50% creatures only show while they are up, with their range.\n* The gauges and healing circles only apply to new matches.",
+  "Changelog": "* Replay: the Heat Wave icon with the time left now shows under the clock during a Red Sands heat wave, instead of text on the geysers. Works on matches you already recorded.",
   "Tags": [
     "pvp",
     "statistics"
