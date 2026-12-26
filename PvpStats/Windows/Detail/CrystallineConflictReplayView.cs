@@ -484,6 +484,12 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
+            } else if(dead && LimitGaugeOf(track) is { } kept) {
+                //a knockout does not take the limit gauge away, so it stays where it was
+                float width = radius * 2.6f;
+                Vector2 barMin = point + new Vector2(-width / 2f, -radius - 6f);
+                drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 3f), 0xD0000000);
+                drawList.AddRectFilled(barMin, barMin + new Vector2(width * kept, 2f), LimitGaugeColor(kept));
             }
             if(_showNames || marked) {
                 string name = dead ? $"{track.Alias.Name} (KO)" : track.Alias.Name;
@@ -866,6 +872,10 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(new(left, barTop), new(left + barWidth * Math.Clamp(sample.Shield / 100f, 0, 1), barTop + 1.5f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(new(left, barTop + 5f), new(left + barWidth * Math.Clamp(sample.Mp / 10000f, 0, 1), barTop + 7f), 0xFFC5D322);
+            } else if(dead && LimitGaugeOf(track) is { } kept) {
+                float gaugeTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale + 8f;
+                drawList.AddRectFilled(new(left, gaugeTop), new(right, gaugeTop + 2f), 0xB0000000);
+                drawList.AddRectFilled(new(left, gaugeTop), new(left + (right - left) * kept, gaugeTop + 2f), LimitGaugeColor(kept));
             }
         }
     }
