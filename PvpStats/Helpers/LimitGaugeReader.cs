@@ -10,21 +10,19 @@ namespace PvpStats.Helpers;
 
 /// <summary>
 /// Reads limit gauges in Crystalline Conflict. The game only gives the exact number for
-/// yourself, but draws everyone's as a small bar in the two team lists. Where that bar is
-/// was worked out by SeitonSense (github.com/Tykku/SeitonSense, MIT).
+/// yourself, but draws everyone's as a small bar in the two team lists. Reading it off
+/// those lists is an idea from SeitonSense (github.com/Tykku/SeitonSense, MIT).
 /// </summary>
 internal sealed unsafe class LimitGaugeReader {
     private static readonly string[] TeamLists = ["PvPMKSPartyList1", "PvPMKSPartyList3"];
     private const uint FirstRow = 6;
     private const int RowCount = 5;
-    private const uint NameNode = 21;
-    private const uint GaugeNode = 2;
-    private const uint GaugeLayerA = 3;
-    private const uint GaugeLayerB = 4;
+    //a row's name and the two layers of its gauge, from the game's PvPMKSPartyList5 and PvPMKSEnemyList5 layouts
+    private static readonly (uint Name, uint GaugeA, uint GaugeB)[] RowLayouts = [(21, 8, 9), (15, 3, 4)];
 
     //whose row each one is. kept because a cast is shown in place of the name
     private readonly string?[] _rows = new string?[TeamLists.Length * RowCount];
-    private string _firstMismatch = "";
+    private readonly bool[] _bars = new bool[TeamLists.Length * RowCount];
 
     /// <summary>Your own gauge in percent, or null when it is not a PvP one.</summary>
     private static byte? ReadExact() {
@@ -43,35 +41,43 @@ internal sealed unsafe class LimitGaugeReader {
             for(int i = 0; i < RowCount; i++) {
                 var row = addon->GetComponentByNodeId(FirstRow + (uint)i);
                 if(row == null) continue;
+                if(!FindNodes(row, out var nameNode, out var layerA, out var layerB)) continue;
+                _bars[list * RowCount + i] = true;
                 ref string? alias = ref _rows[list * RowCount + i];
-                var nameNode = row->GetTextNodeById(NameNode);
-                string shown = nameNode != null ? nameNode->GetText().ToString() : "";
+                string shown = nameNode->GetText().ToString();
                 var matches = players.Where(x => LimitGaugeTrack.NameMatches(shown, x.Value.Name.TextValue)).Take(2).ToList();
                 if(matches.Count == 1) alias = matches[0].Key;
                 if(alias == null) continue;
 
-                var gauge = row->GetComponentById(GaugeNode);
-                if(gauge == null) continue;
-                float? a = Width(gauge, GaugeLayerA), b = Width(gauge, GaugeLayerB);
-                if(LimitGaugeTrack.PercentOf(a, b) is not { } percent) continue;
+                if(LimitGaugeTrack.FilledOf(Width(layerA), Width(layerB)) is not { } filled) continue;
                 if(alias != localAlias) {
-                    track.AddBar(alias, time, percent);
+                    track.AddBar(alias, time, filled);
                 } else if(exact is { } real) {
-                    int agreed = track.Agreed;
-                    track.Check(percent, real);
-                    if(track.Agreed == agreed && _firstMismatch == "") _firstMismatch = $", first difference: layers {a}/{b} for {real}%";
+                    track.Check(filled, real);
                 }
             }
         }
     }
 
-    private static float? Width(AtkComponentBase* gauge, uint id) {
-        var node = gauge->GetNineGridNodeById(id);
-        if(node == null || !node->AtkResNode.IsVisible()) return null;
-        return node->AtkResNode.Width * node->AtkResNode.ScaleX;
+    private static bool FindNodes(AtkComponentBase* row, out AtkTextNode* name, out AtkResNode* layerA, out AtkResNode* layerB) {
+        foreach(var layout in RowLayouts) {
+            var nameNode = row->GetNodeById(layout.Name);
+            layerA = row->GetNodeById(layout.GaugeA);
+            layerB = row->GetNodeById(layout.GaugeB);
+            if(nameNode != null && nameNode->Type == NodeType.Text
+                && layerA != null && layerA->Type == NodeType.NineGrid && layerB != null && layerB->Type == NodeType.NineGrid) {
+                name = (AtkTextNode*)nameNode;
+                return true;
+            }
+        }
+        name = null;
+        layerA = layerB = null;
+        return false;
     }
+
+    private static float? Width(AtkResNode* node) => node->IsVisible() ? node->Width * node->ScaleX : null;
 
     /// <summary>For the log: how well the bars matched.</summary>
     public string Describe(LimitGaugeTrack track) =>
-        $"Limit gauges: {_rows.Count(x => x != null)}/10 rows matched to players, own bar agreed {track.Agreed}/{track.Checks}, others {(track.BarsTrusted ? "kept" : "dropped")}{_firstMismatch}";
+        $"Limit gauges: {_bars.Count(x => x)}/10 bars found, {_rows.Count(x => x != null)}/10 rows matched to players, {track.Describe()}";
 }
