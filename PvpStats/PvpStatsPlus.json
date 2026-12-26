@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: matches on ccstats.vercel.app can now have the Timeline, Graphs and Actions tabs. If you already share advanced stats and replays, you'll be asked once whether to include them.\n* If you say yes, this season's matches are uploaded again to add them. You can change it in Settings > Website.",
+  "Changelog": "* Website: only matches from verified characters are uploaded now, so nobody can post fake matches as you. If you haven't verified yet, your matches upload once you press Check in Settings > Website.",
   "Tags": [
     "pvp",
     "statistics"
