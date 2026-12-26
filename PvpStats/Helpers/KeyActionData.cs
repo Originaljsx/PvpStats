@@ -42,6 +42,7 @@ public static class KeyActionData {
         29552, //Arcane Crest
         39185, //Snake Scales
         29400, //the Warden's Paean
+        29428, //Fan Dance
         29429, //Curing Waltz
         41478, //Wreath of Ice
         29670, //Radiant Aegis
