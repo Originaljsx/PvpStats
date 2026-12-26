@@ -128,6 +128,14 @@ internal class ReplayRecorder {
         }
     }
 
+    /// <summary>A trick floor flipped. Kept once per flip: it arrives as a packet per player thrown.</summary>
+    public void AddFlip(float time, float x, float z) {
+        lock(_lock) {
+            if(_markers.Any(m => m.Kind == ReplayMarkerKind.Flip && MathF.Abs(m.Start - time) < 1f && MathF.Abs(m.X - x) < 1f && MathF.Abs(m.Z - z) < 1f)) return;
+            _markers.Add(new() { Kind = ReplayMarkerKind.Flip, Start = time, End = time + ArenaEventData.TrickFloorFlipSeconds, X = x, Z = z });
+        }
+    }
+
     /// <summary>An arena NPC is casting. Each cast is kept once.</summary>
     public void SeeCast(ulong id, uint actionId, float start, float end, float x, float z) {
         lock(_lock) {

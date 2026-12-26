@@ -1774,6 +1774,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         ArenaEventKind.Antlion => "Red Sands Antlion",
         ArenaEventKind.Sabotender => "Sabotender",
         ArenaEventKind.Acutender => "Acutender",
+        ArenaEventKind.TatamiTwist => "Trick Floor",
         _ => "",
     };
 
@@ -1842,6 +1843,9 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 break;
             case ArenaEventKind.Acutender:
                 Line("An acutender shielded ", ".", "An acutender shielded nobody.");
+                break;
+            case ArenaEventKind.TatamiTwist:
+                Line("A trick floor flipped under ", ".", "A trick floor flipped.");
                 break;
         }
     }

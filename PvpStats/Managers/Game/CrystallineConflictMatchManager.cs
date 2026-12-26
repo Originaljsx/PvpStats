@@ -383,7 +383,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             bool isPet = false;
 
             try {
-                RecordArenaAction(now, actionId, targets, effectArray, effectTrail);
+                RecordArenaAction(now, casterEntityId, actionId, targets, effectArray, effectTrail);
             } catch(Exception e) {
                 Plugin.Log2.Error(e, $"Error in recording arena event");
             }
@@ -1195,7 +1195,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
     }
 
     //the arena's own actions: who was launched off a feather, cut down, shrunk, needled, shielded or devoured
-    private unsafe void RecordArenaAction(DateTime now, uint actionId, uint targets, ActionEffectHandler.TargetEffects* effectArray, GameObjectId* effectTrail) {
+    private unsafe void RecordArenaAction(DateTime now, uint casterEntityId, uint actionId, uint targets, ActionEffectHandler.TargetEffects* effectArray, GameObjectId* effectTrail) {
         if(!ArenaEventData.Actions.Contains(actionId) || _currentMatchTimeline?.ArenaEvents == null) {
             return;
         }
@@ -1238,6 +1238,14 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 break;
             case ArenaEventData.WellPaid:
                 AddArenaEvent(now, ArenaEventKind.PneumaticParade, ArenaEventData.ParadeSeconds);
+                break;
+            case ArenaEventData.TatamiTwist:
+                //the flip itself, for the replay, whether or not anyone was on the mat
+                if(_replayRecorder is { } recorder && _plugin.ObjectTable.SearchByEntityId(casterEntityId) is { } mat) {
+                    recorder.AddFlip((float)(now - recorder.Start).TotalSeconds, mat.Position.X, mat.Position.Z);
+                }
+                //one line per flip: it arrives as a packet per player thrown
+                if(all.Count > 0) AddArenaEvent(now, ArenaEventKind.TatamiTwist, 0.5, all);
                 break;
             case ArenaEventData.Tsujigiri:
                 if(damaged.Count > 0) AddArenaEvent(now, ArenaEventKind.Tsujigiri, ArenaEventData.ActionSeconds, damaged);

@@ -296,7 +296,7 @@ internal class CrystallineConflictReplayView {
         ImGui.Checkbox("Names", ref _showNames);
         ImGui.SameLine();
         if(_markers.Count > 0 || _heatWaves.Count > 0) {
-            ImGui.Checkbox("Arena", ref _showArena);
+            ImGui.Checkbox("Events", ref _showArena);
             ImGuiHelper.WrappedTooltip("The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.");
             ImGui.SameLine();
         }
@@ -583,6 +583,23 @@ internal class CrystallineConflictReplayView {
                         Dot(point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
                     }
                     break;
+                case ReplayMarkerKind.TrickFloor: {
+                    //a square mat. it flips 5s after someone steps on it
+                    Vector2 corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
+                    drawList.AddRect(point - corner, point + corner, 0x70C8E0E8, 0, ImDrawFlags.None, 1.5f);
+                    if(canvasHovered && MathF.Abs(mouse.X - point.X) <= corner.X && MathF.Abs(mouse.Y - point.Y) <= corner.Y) {
+                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It shows red when it flips.");
+                    }
+                    break;
+                }
+                case ReplayMarkerKind.Flip: {
+                    //the mat flipping: red, fading out
+                    Vector2 corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
+                    float fade = Math.Clamp((marker.End - _time) / MathF.Max(0.01f, marker.End - marker.Start), 0, 1);
+                    drawList.AddRectFilled(point - corner, point + corner, 0x002020E0u | ((uint)(40 + 180 * fade) << 24));
+                    drawList.AddRect(point - corner, point + corner, 0xFFFFFFFF, 0, ImDrawFlags.None, 2f);
+                    break;
+                }
                 case ReplayMarkerKind.BombOrb:
                     Dot(point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
                     break;

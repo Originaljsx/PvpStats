@@ -23,6 +23,8 @@ public enum ArenaEventKind {
     Antlion = 8,
     Sabotender = 9,
     Acutender = 10,
+    //Clockwork Castletown: a trick floor flipped under someone. Players are those it threw
+    TatamiTwist = 11,
 }
 
 /// <summary>Something an arena event puts on the map, for the replay.</summary>
@@ -43,6 +45,10 @@ public enum ReplayMarkerKind {
     Acutender = 10,
     //one of the NPCs above casting. Id is the action
     Cast = 11,
+    //a trick floor: a square mat that flips a few seconds after someone steps on it
+    TrickFloor = 12,
+    //one flip of a trick floor, at Start
+    Flip = 13,
 }
 
 /// <summary>
@@ -55,6 +61,7 @@ public static class ArenaEventData {
     //BNpcName ids
     public const uint BombCoreNameId = 11351;
     public const uint FeatherNameId = 11353;
+    public const uint TrickFloorNameId = 12317;
 
     //actions
     public const uint TurbulenceFeather = 28727;    //launched from a feather: Blackfeather Boost, no fall damage
@@ -62,13 +69,14 @@ public static class ArenaEventData {
     public const uint Tsujigiri = 32365;
     public const uint Onmyojutsu = 32366;
     public const uint WellPaid = 32367;
+    public const uint TatamiTwist = 32364;
     public const uint Devour = 35751;
     public const uint HundredThousandNeedles = 35752;
     public const uint TherapeuticNeedles = 35753;
     public const uint Landslip = 35754;
 
     public static readonly HashSet<uint> Actions = [
-        TurbulenceFeather, TurbulenceLaunch, Tsujigiri, Onmyojutsu, WellPaid, Devour, HundredThousandNeedles, TherapeuticNeedles, Landslip,
+        TurbulenceFeather, TurbulenceLaunch, Tsujigiri, Onmyojutsu, WellPaid, TatamiTwist, Devour, HundredThousandNeedles, TherapeuticNeedles, Landslip,
     ];
 
     /// <summary>BNpcName id -> what it is on the replay.</summary>
@@ -81,6 +89,7 @@ public static class ArenaEventData {
         { 12522, ReplayMarkerKind.Antlion },
         { 12521, ReplayMarkerKind.Sabotender },
         { 12523, ReplayMarkerKind.Acutender },
+        { TrickFloorNameId, ReplayMarkerKind.TrickFloor },
     };
 
     /// <summary>Event object base id -> what it is on the replay.</summary>
@@ -93,6 +102,14 @@ public static class ArenaEventData {
     /// <summary>These move, or wait off the field until their event, so their path is kept.</summary>
     public static bool Moves(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Tornado or ReplayMarkerKind.Yojimbo or ReplayMarkerKind.Onmyoji
         or ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
+
+    /// <summary>
+    /// A trick floor flips about 5s after someone steps on it, but the game tells the client
+    /// nothing of the wait, only the flip. So only the flip is shown, for this long.
+    /// </summary>
+    public const float TrickFloorFlipSeconds = 1f;
+    /// <summary>The mats are squares this far from middle to edge, side by side in a cross.</summary>
+    public const float TrickFloorHalfSize = 5f;
 
     /// <summary>A bomb explodes this long after it appears.</summary>
     public const float BombFuseSeconds = 8.8f;
