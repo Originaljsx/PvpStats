@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: a match's page now has the Advanced columns with their options, and the 2D replay. If you already share, the plugin asks once whether to send those too.\n* Website: everyone in a shared match is now shown by character name on ccstats.vercel.app, not only players who verified.\n* Only ranked matches from the current season are sent.\n* Large uploads no longer stop with \"too many requests\".",
+  "Changelog": "* Fan Dance now shows on the Crystalline Conflict timeline with the other defensives. Only applies to new matches.\n* Shorter help text for the Advanced scoreboard and website settings.",
   "Tags": [
     "pvp",
     "statistics"
