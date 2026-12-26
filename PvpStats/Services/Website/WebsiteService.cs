@@ -16,7 +16,7 @@ namespace PvpStats.Services.Website;
 /// </summary>
 internal sealed class WebsiteService : IDisposable {
     /// <summary>Where the website is. While this is empty nothing about sharing is shown.</summary>
-    private const string DefaultAddress = "";
+    private const string DefaultAddress = "https://ccstats.vercel.app";
 
     private readonly Plugin _plugin;
     private readonly WebsiteClient? _client;
