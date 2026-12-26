@@ -47,7 +47,7 @@ In a Crystalline Conflict match's details:
 
 1. Turn on sharing when the plugin asks, or under Settings > Website.
 2. Copy your link into your character's Lodestone profile and save it.
-3. Press **Check**. Your past matches are sent, and new ones follow after each match. You can take the link out again.
+3. Press **Check**. Your ranked matches from this season are sent, and new ones follow after each match. You can take the link out again.
 
 Everyone in a shared match is shown with their character name. Verifying a character also shows its credit. **Delete my data** in the same place removes what you sent.
 

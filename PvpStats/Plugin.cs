@@ -357,9 +357,6 @@ public sealed class Plugin : IDalamudPlugin {
         await Task.WhenAll(ccValidationTask, flValidationTask, rwValidationTask);
 
         await WindowManager.RefreshAll();
-        if(lastVersion < new Version(2, 8, 0, 8)) {
-            await Website.SendAgain();
-        }
         Configuration.LastPluginVersion = currentVersion?.ToString() ?? "0.0.0.0";
         Configuration.Save();
         Website.SendNew();

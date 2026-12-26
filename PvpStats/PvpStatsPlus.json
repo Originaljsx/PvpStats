@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: everyone in a shared match is now shown by character name on ccstats.vercel.app, not only players who verified. If you already share, your matches are sent again once so the names appear.\n* Large uploads no longer stop with \"too many requests\".",
+  "Changelog": "* Website: everyone in a shared match is now shown by character name on ccstats.vercel.app, not only players who verified.\n* Only ranked matches from the current season are sent.\n* Large uploads no longer stop with \"too many requests\".",
   "Tags": [
     "pvp",
     "statistics"

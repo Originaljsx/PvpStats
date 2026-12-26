@@ -8,7 +8,7 @@ namespace PvpStats.Windows;
 /// <summary>Asks once whether to share ranked matches. Closing it without an answer asks again next time.</summary>
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
-        "Sent: the final scoreboard of your ranked Crystalline Conflict matches, and your own rank after them.\n\n" +
+        "Sent: the final scoreboard of your ranked Crystalline Conflict matches from this season on, and your own rank after them.\n\n" +
         "Everyone in those matches is shown with their character name, you included.\n\n" +
         "Not sent: chat, replays, account IDs, or any other game mode.";
 
@@ -28,7 +28,7 @@ internal class ShareWindow : Window {
         ImGui.Spacing();
         ImGui.TextWrapped(WhatIsSent);
         ImGui.Spacing();
-        ImGui.TextWrapped("If you share, you get a link to put in your Lodestone profile. Once that is checked, your past matches are sent too. " +
+        ImGui.TextWrapped("If you share, you get a link to put in your Lodestone profile. Once that is checked, your matches from this season are sent too. " +
             "You can stop or delete what you sent at any time under Settings, Website.");
         ImGui.Spacing();
         var size = new Vector2(120f, 0f) * ImGuiHelpers.GlobalScale;

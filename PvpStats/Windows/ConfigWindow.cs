@@ -740,7 +740,7 @@ internal class ConfigWindow : Window {
 
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
-            ImGui.TextWrapped("Once the link is saved in the profile, press Check. Your past matches are then sent on their own. " +
+            ImGui.TextWrapped("Once the link is saved in the profile, press Check. Your ranked matches from this season are then sent on their own. " +
                 "It also shows the character's credit on the website. Nothing there shows which characters belong to the same player.");
             foreach(var (alias, page) in website.Characters) {
                 using var id = ImRaii.PushId(alias.FullName);
@@ -763,7 +763,7 @@ internal class ConfigWindow : Window {
                 }
             }
             if(website.Unsent > 0) {
-                ImGui.Text($"{website.Unsent} past {(website.Unsent == 1 ? "match" : "matches")} not sent.");
+                ImGui.Text($"{website.Unsent} {(website.Unsent == 1 ? "match" : "matches")} from this season not sent.");
                 ImGui.SameLine();
                 using(ImRaii.Disabled(busy)) {
                     if(ImGui.Button("Send now")) {

@@ -1,3 +1,4 @@
+using PvpStats.Types;
 using PvpStats.Types.Match;
 using PvpStats.Types.Player;
 using System;
@@ -32,7 +33,7 @@ internal sealed class WebsiteService : IDisposable {
     internal string Status { get; private set; } = "";
     /// <summary>Matches that could be sent and were not.</summary>
     internal int Unsent { get; private set; }
-    /// <summary>Everyone ranked matches were played on, with their page on the website once they are verified.</summary>
+    /// <summary>Everyone ranked matches were played on this season, with their page on the website once they are verified.</summary>
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
     /// <summary>What goes in a character's Lodestone profile. Null until the website has given it.</summary>
     internal string? Link { get; private set; }
@@ -71,7 +72,7 @@ internal sealed class WebsiteService : IDisposable {
 
     internal void Refresh() => Run(Load);
 
-    /// <summary>Verifies a character and, once it is, sends everything from before.</summary>
+    /// <summary>Verifies a character and, once it is, sends what was played this season before that.</summary>
     internal void Check(PlayerAlias alias) => Run(async client => {
         Status = $"Checking {alias.Name}...";
         await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
@@ -123,9 +124,6 @@ internal sealed class WebsiteService : IDisposable {
             }
         });
     }
-
-    /// <summary>Everything goes again with the next send: what was sent before 2.8.0.8 reached the website without names.</summary>
-    internal Task SendAgain() => Mark(x => x.IsShared, false);
 
     private async Task Send(WebsiteClient client) {
         if(_plugin.Configuration.ShareMatchesCC != true) {
@@ -188,8 +186,12 @@ internal sealed class WebsiteService : IDisposable {
         return token;
     }
 
-    private Task<List<CrystallineConflictMatch>> Matches() =>
-        _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches.Where(WebsiteMatch.IsShareable).ToList());
+    /// <summary>What the website takes: ranked matches of the season going on now, by the same dates as the season filter.</summary>
+    private Task<List<CrystallineConflictMatch>> Matches() {
+        var season = GamePeriod.Season.Last(x => x.StartDate.ToUniversalTime() <= DateTime.UtcNow).StartDate.ToUniversalTime();
+        return _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches
+            .Where(x => WebsiteMatch.IsShareable(x) && x.MatchEndTime!.Value.ToUniversalTime() >= season).ToList());
+    }
 
     //looks the matches up again, so nothing changed on them while they were being sent is lost
     private async Task Mark(Func<CrystallineConflictMatch, bool> which, bool shared) =>
