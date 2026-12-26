@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: only matches from verified characters are uploaded now, so nobody can post fake matches as you. If you haven't verified yet, your matches upload once you press Check in Settings > Website.",
+  "Changelog": "* Replay: the limit gauge stays visible on knocked out players. Works on matches already recorded with everyone's gauge.",
   "Tags": [
     "pvp",
     "statistics"
