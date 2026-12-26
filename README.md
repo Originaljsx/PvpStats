@@ -42,6 +42,15 @@ In a Crystalline Conflict match's details:
 * **Timeline**: click **Filters** to choose what is listed, including crowd control, Bind and Heavy, and Guard and Purify. The **MP and Guard** checkbox hides the extra text on knockouts.
 * **Replay**: scroll to zoom, drag to move the map, click a player to select them.
 
+## Website
+[ccstats.vercel.app](https://ccstats.vercel.app) has standings, player profiles and match history for ranked Crystalline Conflict. It is opt in: nothing is sent unless you say yes.
+
+1. Turn on sharing when the plugin asks, or under Settings > Website.
+2. Copy your link into your character's Lodestone profile and save it.
+3. Press **Check**. Your past matches are sent, and new ones follow after each match. You can take the link out again.
+
+Only verified characters are named. Everyone else in your matches is shown as a job and a rank. **Delete my data** in the same place removes what you sent.
+
 ## Good to know
 * Shield numbers are estimates. The game only reports shields as a whole percent of max HP, so a single barrier can be off by a few hundred HP; totals even out.
 * Damage Mitigated covers direct hits only, not damage over time or attacks that were nullified outright.

@@ -20,6 +20,7 @@ internal sealed class WebsiteService : IDisposable {
 
     private readonly Plugin _plugin;
     private readonly WebsiteClient? _client;
+    private readonly Uri? _address;
     private readonly CancellationTokenSource _cancel = new();
     private readonly SemaphoreSlim _lock = new(1, 1);
     //refused by the website: not tried again until the next start
@@ -31,15 +32,17 @@ internal sealed class WebsiteService : IDisposable {
     internal string Status { get; private set; } = "";
     /// <summary>Matches that could be sent and were not.</summary>
     internal int Unsent { get; private set; }
-    /// <summary>Everyone ranked matches were played on, and whether the website lists them.</summary>
-    internal IReadOnlyList<(PlayerAlias Alias, bool Listed)> Characters { get; private set; } = [];
+    /// <summary>Everyone ranked matches were played on, with their page on the website once they are verified.</summary>
+    internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
     /// <summary>What goes in a character's Lodestone profile. Null until the website has given it.</summary>
-    internal string? Code { get; private set; }
+    internal string? Link { get; private set; }
 
     internal WebsiteService(Plugin plugin) {
         _plugin = plugin;
         var address = WebsiteClient.ParseAddress(plugin.Configuration.WebsiteAddress ?? DefaultAddress);
-        if(address != null) _client = new WebsiteClient(address);
+        if(address == null) return;
+        _address = address;
+        _client = new WebsiteClient(address);
     }
 
     public void Dispose() {
@@ -68,11 +71,16 @@ internal sealed class WebsiteService : IDisposable {
 
     internal void Refresh() => Run(Load);
 
+    /// <summary>Verifies a character and, once it is, sends everything from before.</summary>
     internal void Check(PlayerAlias alias) => Run(async client => {
         Status = $"Checking {alias.Name}...";
         await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
-        await Load(client);
-        Status = $"{alias.Name} is now on the website. You can take the code out of the profile.";
+        if(_plugin.Configuration.ShareMatchesCC == true) {
+            _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
+            Save();
+        }
+        await Send(client);
+        Status = $"{alias.Name} is verified and on the website. You can take the link out of the profile.";
     });
 
     internal void DeleteData() => Run(async client => {
@@ -80,7 +88,7 @@ internal sealed class WebsiteService : IDisposable {
         if(_plugin.Configuration.WebsiteToken is { } token) await client.DeleteAccount(token, _cancel.Token);
         _plugin.Configuration.WebsiteToken = null;
         _plugin.Configuration.ShareMatchesFrom = null;
-        Code = null;
+        Link = null;
         Save();
         await Mark(x => x.IsShared, false);
         await Load(client);
@@ -105,8 +113,9 @@ internal sealed class WebsiteService : IDisposable {
                 if(e.Status == HttpStatusCode.Unauthorized) {
                     //it no longer knows this install, so the next try starts anew
                     _plugin.Configuration.WebsiteToken = null;
-                    Code = null;
+                    Link = null;
                     Save();
+                    await Mark(x => x.IsShared, false);
                 }
             } catch(Exception e) {
                 _plugin.Log.Error(e, "Website: failed.");
@@ -116,6 +125,10 @@ internal sealed class WebsiteService : IDisposable {
     }
 
     private async Task Send(WebsiteClient client) {
+        if(_plugin.Configuration.ShareMatchesCC != true) {
+            await Load(client);
+            return;
+        }
         var from = _plugin.Configuration.ShareMatchesFrom ?? DateTime.UtcNow;
         var waiting = (await Matches()).Where(x => !x.IsShared && x.MatchEndTime >= from && !_refused.Contains(x.Id.ToString()))
             .OrderBy(x => x.MatchEndTime).ToList();
@@ -145,11 +158,14 @@ internal sealed class WebsiteService : IDisposable {
         Unsent = matches.Count(x => !x.IsShared && !_refused.Contains(x.Id.ToString()));
         var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
-        Characters = played.Select(x => (x, false)).ToList();
-        if(_plugin.Configuration.WebsiteToken is not { } token) return;
+        Characters = played.Select(x => (x, (string?)null)).ToList();
+        //whoever has not said yes is not known to the website at all
+        if(_plugin.Configuration.ShareMatchesCC != true && _plugin.Configuration.WebsiteToken == null) return;
+        var token = await Token(client);
         var account = await client.Account(token, _cancel.Token);
-        Code = account.Code;
-        Characters = played.Select(x => (x, account.Characters.Any(y => x.Equals($"{y.Name} {y.World}")))).ToList();
+        Link = new Uri(_address!, $"/v/{account.Code}").ToString();
+        Characters = played.Select(x => (x, account.Characters.Where(y => x.Equals($"{y.Name} {y.World}"))
+            .Select(y => new Uri(_address!, $"/players/{y.Id}").ToString()).FirstOrDefault())).ToList();
     }
 
     private async Task<string> Token(WebsiteClient client) {

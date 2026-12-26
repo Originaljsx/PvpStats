@@ -3,6 +3,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using PvpStats.Helpers;
 using PvpStats.Settings;
 using PvpStats.Types.Player;
@@ -25,6 +26,7 @@ internal class ConfigWindow : Window {
 
     private float _saveOpacity = 0f;
     private bool _ipcUpdateInProgress = false;
+    private bool _openWebsite = false;
 
     public ConfigWindow(Plugin plugin) : base("PvP Tracker Settings") {
         SizeConstraints = new WindowSizeConstraints {
@@ -56,6 +58,11 @@ internal class ConfigWindow : Window {
             RefreshLock.Release();
         }
         //ManualLinks = _plugin.Storage.GetManualLinks().Query().ToList();
+    }
+
+    internal void OpenWebsite() {
+        _openWebsite = true;
+        IsOpen = true;
     }
 
     public override void OnOpen() {
@@ -93,7 +100,8 @@ internal class ConfigWindow : Window {
                 }
             }
             if(_plugin.Website.Available) {
-                using var tab = ImRaii.TabItem("Website");
+                using var tab = ImRaii.TabItem("Website", _openWebsite ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
+                _openWebsite = false;
                 if(tab) {
                     DrawWebsiteSettings();
                 }
@@ -697,52 +705,80 @@ internal class ConfigWindow : Window {
         var website = _plugin.Website;
         var busy = website.Busy;
 
-        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Sharing");
+        ImGui.TextColored(_plugin.Configuration.Colors.Header, "1. Share");
         bool share = _plugin.Configuration.ShareMatchesCC ?? false;
         if(ImGui.Checkbox("Share my ranked Crystalline Conflict matches", ref share)) {
             website.SetSharing(share);
         }
         ImGuiHelper.HelpMarker(ShareWindow.WhatIsSent);
-        using(ImRaii.Disabled(!share || busy || website.Unsent == 0)) {
-            if(ImGui.Button("Upload past matches")) {
-                website.SendPast();
-            }
-        }
-        ImGui.SameLine();
-        ImGui.Text(website.Unsent == 0 ? "Nothing left to send." : $"{website.Unsent} not sent yet.");
-        ImGui.TextWrapped(website.Status);
 
-        ImGui.Separator();
-        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Your characters");
-        ImGui.TextWrapped("To be named on the website, put the code in the character's profile on the Lodestone, save it, then press Check. " +
-            "Take it out again afterwards. Characters you leave out stay hidden, and nothing shows that they are yours.");
-        if(website.Code is { } code) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.Text($"Code: {code}");
-            ImGui.SameLine();
-            if(ImGui.Button("Copy")) {
-                ImGui.SetClipboardText(code);
-            }
-        } else {
-            ImGui.TextDisabled("You get the code once your first match is sent.");
-        }
-        foreach(var (alias, listed) in website.Characters) {
-            using var id = ImRaii.PushId(alias.FullName);
-            if(listed) {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextColored(_plugin.Configuration.Colors.Win, "Listed");
+        if(share) {
+            ImGui.Separator();
+            ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
+            ImGui.TextWrapped("It goes in the text of your character profile. It shows the website that the character is yours. " +
+                "Use the same link for every character you want on the website.");
+            if(website.Link is { } link) {
+                ImGui.SetNextItemWidth(330f * ImGuiHelpers.GlobalScale);
+                ImGui.InputText("##WebsiteLink", ref link, 200, ImGuiInputTextFlags.ReadOnly | ImGuiInputTextFlags.AutoSelectAll);
+                ImGui.SameLine();
+                if(ImGui.Button("Copy")) {
+                    ImGui.SetClipboardText(link);
+                }
+                ImGui.SameLine();
+                if(ImGui.Button("Open Lodestone")) {
+                    Util.OpenLink("https://na.finalfantasyxiv.com/lodestone/my/setting/profile/");
+                }
             } else {
-                using var disabled = ImRaii.Disabled(busy || website.Code == null);
-                if(ImGui.Button("Check")) {
-                    website.Check(alias);
+                ImGui.TextDisabled(busy ? "Getting your link..." : "No link yet.");
+                if(!busy) {
+                    ImGui.SameLine();
+                    if(ImGui.Button("Try again")) {
+                        website.Refresh();
+                    }
                 }
             }
-            ImGui.SameLine(70f * ImGuiHelpers.GlobalScale);
-            ImGui.Text($"{alias.Name} ({alias.HomeWorld})");
+
+            ImGui.Separator();
+            ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
+            ImGui.TextWrapped("Once the link is saved in the profile, press Check. Your past matches are then sent on their own. " +
+                "Characters you leave out stay hidden, and nothing shows that they are yours.");
+            foreach(var (alias, page) in website.Characters) {
+                using var id = ImRaii.PushId(alias.FullName);
+                if(page != null) {
+                    if(ImGui.Button("View")) {
+                        Util.OpenLink(page);
+                    }
+                } else {
+                    using var disabled = ImRaii.Disabled(busy || website.Link == null);
+                    if(ImGui.Button("Check")) {
+                        website.Check(alias);
+                    }
+                }
+                ImGui.SameLine(70f * ImGuiHelpers.GlobalScale);
+                ImGui.AlignTextToFramePadding();
+                ImGui.Text($"{alias.Name} ({alias.HomeWorld})");
+                if(page != null) {
+                    ImGui.SameLine();
+                    ImGui.TextColored(_plugin.Configuration.Colors.Win, "Verified");
+                }
+            }
+            if(website.Unsent > 0) {
+                ImGui.Text($"{website.Unsent} past {(website.Unsent == 1 ? "match" : "matches")} not sent.");
+                ImGui.SameLine();
+                using(ImRaii.Disabled(busy)) {
+                    if(ImGui.Button("Send now")) {
+                        website.SendPast();
+                    }
+                }
+                ImGuiHelper.HelpMarker("Sends them without verifying a character. You are then a hidden player in them until you do.");
+            }
+        }
+        if(website.Status != "") {
+            ImGui.Separator();
+            ImGui.TextWrapped(website.Status);
         }
 
         ImGui.Separator();
-        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Leave");
         using(ImRaii.Disabled(busy || _plugin.Configuration.WebsiteToken == null || !ImGui.GetIO().KeyCtrl)) {
             if(ImGui.Button("Delete my data")) {
                 website.DeleteData();
