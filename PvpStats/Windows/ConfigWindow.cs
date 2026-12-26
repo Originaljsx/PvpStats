@@ -727,7 +727,7 @@ internal class ConfigWindow : Window {
             }
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
-            ImGui.TextWrapped("Paste it into your character profile text. This proves the character is yours. " +
+            ImGui.TextWrapped("Paste it into your character profile text. This proves the character is yours, and nothing is uploaded until you do. " +
                 "The same link works for all your characters.");
             if(website.Link is { } link) {
                 ImGui.SetNextItemWidth(330f * ImGuiHelpers.GlobalScale);
@@ -782,7 +782,6 @@ internal class ConfigWindow : Window {
                         website.SendPast();
                     }
                 }
-                ImGuiHelper.HelpMarker("Uploads them without verifying. Your credit won't show until you verify.");
             }
         }
         if(website.Status != "") {

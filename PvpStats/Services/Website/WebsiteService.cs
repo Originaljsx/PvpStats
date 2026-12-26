@@ -164,6 +164,12 @@ internal sealed class WebsiteService : IDisposable {
             .OrderBy(x => x.MatchEndTime).ToList();
         if(waiting.Count > 0) {
             var token = await Token(client);
+            //the website only takes matches of verified characters
+            var verified = (await client.Account(token, _cancel.Token)).Characters;
+            waiting = waiting.Where(x => verified.Any(y => x.LocalPlayer!.Equals($"{y.Name} {y.World}"))).ToList();
+        }
+        if(waiting.Count > 0) {
+            var token = await Token(client);
             int sent = 0;
             foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
                 //turned off half way
@@ -195,7 +201,6 @@ internal sealed class WebsiteService : IDisposable {
 
     private async Task Load(WebsiteClient client) {
         var matches = await Matches();
-        Unsent = matches.Count(x => !x.IsShared && !_refused.Contains(x.Id.ToString()));
         var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
         Characters = played.Select(x => (x, (string?)null)).ToList();
@@ -206,6 +211,8 @@ internal sealed class WebsiteService : IDisposable {
         Link = new Uri(_address!, $"/v/{account.Code}").ToString();
         Characters = played.Select(x => (x, account.Characters.Where(y => x.Equals($"{y.Name} {y.World}"))
             .Select(y => new Uri(_address!, $"/players/{y.Id}").ToString()).FirstOrDefault())).ToList();
+        Unsent = matches.Count(x => !x.IsShared && !_refused.Contains(x.Id.ToString())
+            && account.Characters.Any(y => x.LocalPlayer!.Equals($"{y.Name} {y.World}")));
     }
 
     private async Task<string> Token(WebsiteClient client) {
