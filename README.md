@@ -49,7 +49,7 @@ In a Crystalline Conflict match's details:
 2. Copy your link into your character's Lodestone profile and save it.
 3. Press **Check**. Your past matches are sent, and new ones follow after each match. You can take the link out again.
 
-Only verified characters are named. Everyone else in your matches is shown as a job and a rank. **Delete my data** in the same place removes what you sent.
+Everyone in a shared match is shown with their character name. Verifying a character also shows its credit. **Delete my data** in the same place removes what you sent.
 
 ## Good to know
 * Shield numbers are estimates. The game only reports shields as a whole percent of max HP, so a single barrier can be off by a few hundred HP; totals even out.

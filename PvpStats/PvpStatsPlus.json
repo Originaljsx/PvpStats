@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* New website: https://ccstats.vercel.app has standings, player profiles and match history for ranked Crystalline Conflict. It is opt in: the plugin asks once, and sends nothing unless you say yes. To be named there, put a link in your Lodestone profile and press Check, and your past matches are sent too. It is all under Settings, Website.",
+  "Changelog": "* Website: everyone in a shared match is now shown by character name on ccstats.vercel.app, not only players who verified. If you already share, your matches are sent again once so the names appear.\n* Large uploads no longer stop with \"too many requests\".",
   "Tags": [
     "pvp",
     "statistics"

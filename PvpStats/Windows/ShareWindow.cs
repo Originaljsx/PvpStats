@@ -9,8 +9,7 @@ namespace PvpStats.Windows;
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
         "Sent: the final scoreboard of your ranked Crystalline Conflict matches, and your own rank after them.\n\n" +
-        "Nobody is named on the website until they verify that a character is theirs, you included. " +
-        "Everyone else is shown as a job and a rank.\n\n" +
+        "Everyone in those matches is shown with their character name, you included.\n\n" +
         "Not sent: chat, replays, account IDs, or any other game mode.";
 
     private readonly Plugin _plugin;

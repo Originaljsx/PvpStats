@@ -124,6 +124,9 @@ internal sealed class WebsiteService : IDisposable {
         });
     }
 
+    /// <summary>Everything goes again with the next send: what was sent before 2.8.0.8 reached the website without names.</summary>
+    internal Task SendAgain() => Mark(x => x.IsShared, false);
+
     private async Task Send(WebsiteClient client) {
         if(_plugin.Configuration.ShareMatchesCC != true) {
             await Load(client);
@@ -139,7 +142,16 @@ internal sealed class WebsiteService : IDisposable {
                 //turned off half way
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
                 Status = $"Sending {sent} of {waiting.Count}...";
-                var results = await client.Upload(token, batch.Select(WebsiteMatch.Create), _cancel.Token);
+                List<WebsiteResult> results;
+                for(int tries = 0; ; tries++) {
+                    try {
+                        results = await client.Upload(token, batch.Select(WebsiteMatch.Create), _cancel.Token);
+                        break;
+                    } catch(WebsiteException e) when(e.Status == HttpStatusCode.TooManyRequests && tries < 5) {
+                        Status = $"Sent {sent} of {waiting.Count}. The website is busy, so the rest follows in a minute.";
+                        await Task.Delay(TimeSpan.FromMinutes(1), _cancel.Token);
+                    }
+                }
                 foreach(var result in results.Where(x => x.Status == "rejected" && x.ClientId != null)) {
                     _refused.Add(result.ClientId!);
                     _plugin.Log.Warning($"Website: refused match {result.ClientId}: {result.Reason}");

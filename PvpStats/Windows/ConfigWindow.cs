@@ -716,7 +716,7 @@ internal class ConfigWindow : Window {
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
             ImGui.TextWrapped("It goes in the text of your character profile. It shows the website that the character is yours. " +
-                "Use the same link for every character you want on the website.");
+                "Use the same link for all your characters.");
             if(website.Link is { } link) {
                 ImGui.SetNextItemWidth(330f * ImGuiHelpers.GlobalScale);
                 ImGui.InputText("##WebsiteLink", ref link, 200, ImGuiInputTextFlags.ReadOnly | ImGuiInputTextFlags.AutoSelectAll);
@@ -741,7 +741,7 @@ internal class ConfigWindow : Window {
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
             ImGui.TextWrapped("Once the link is saved in the profile, press Check. Your past matches are then sent on their own. " +
-                "Characters you leave out stay hidden, and nothing shows that they are yours.");
+                "It also shows the character's credit on the website. Nothing there shows which characters belong to the same player.");
             foreach(var (alias, page) in website.Characters) {
                 using var id = ImRaii.PushId(alias.FullName);
                 if(page != null) {
@@ -770,7 +770,7 @@ internal class ConfigWindow : Window {
                         website.SendPast();
                     }
                 }
-                ImGuiHelper.HelpMarker("Sends them without verifying a character. You are then a hidden player in them until you do.");
+                ImGuiHelper.HelpMarker("Sends them without verifying a character. Its credit is not shown until you do.");
             }
         }
         if(website.Status != "") {
@@ -785,7 +785,7 @@ internal class ConfigWindow : Window {
             }
         }
         ImGuiHelper.HelpMarker("Hold Ctrl to press this. Turns sharing off and deletes what you sent from the website. " +
-            "Matches another player also sent stay there, with you hidden. Nothing on this PC is deleted.");
+            "Matches another player also sent stay there, with your name in them. Nothing on this PC is deleted.");
     }
 
     private void DrawMiscSettings() {
