@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the Heat Wave icon with the time left now shows under the clock during a Red Sands heat wave, instead of text on the geysers. Works on matches you already recorded.",
+  "Changelog": "* Website: matches on ccstats.vercel.app can now have the Timeline, Graphs and Actions tabs. If you already share advanced stats and replays, you'll be asked once whether to include them.\n* If you say yes, this season's matches are uploaded again to add them. You can change it in Settings > Website.",
   "Tags": [
     "pvp",
     "statistics"
