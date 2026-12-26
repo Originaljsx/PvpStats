@@ -7,6 +7,7 @@ using PvpStats.Managers.Game;
 using PvpStats.Managers.Stats;
 using PvpStats.Services;
 using PvpStats.Services.DataCache;
+using PvpStats.Services.Website;
 using PvpStats.Settings;
 using PvpStats.Types.Match;
 using PvpStats.Utility;
@@ -71,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin {
     internal GameStateService GameState { get; init; }
     internal AtkNodeService AtkNodeService { get; init; }
     internal PlayerLinkService PlayerLinksService { get; init; }
+    internal WebsiteService Website { get; init; }
 
     public Configuration Configuration { get; init; }
     internal MemoryService Functions { get; init; }
@@ -143,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin {
             CCStatsEngine = new(this);
             FLStatsEngine = new(this);
             RWStatsEngine = new(this);
+            Website = new(this);
             WindowManager = new(this);
             Validation = new(this);
             try {
@@ -210,6 +213,7 @@ public sealed class Plugin : IDalamudPlugin {
         FLMatchManager?.Dispose();
         RWMatchManager?.Dispose();
         WindowManager?.Dispose();
+        Website?.Dispose();
         Ipc?.Dispose();
         Storage?.Dispose();
         DataQueue?.Dispose();
@@ -355,6 +359,10 @@ public sealed class Plugin : IDalamudPlugin {
         await WindowManager.RefreshAll();
         Configuration.LastPluginVersion = currentVersion?.ToString() ?? "0.0.0.0";
         Configuration.Save();
+        Website.SendNew();
+        if(Website.Available && Configuration.ShareMatchesCC == null) {
+            WindowManager.OpenShareWindow();
+        }
         Log2.Information("PvP Tracker initialized.");
     }
 }

@@ -31,6 +31,7 @@ internal class WindowManager : IDisposable {
     internal RWTrackerWindow RWTrackerWindow { get; private set; }
     internal ConfigWindow ConfigWindow { get; private set; }
     internal SplashWindow SplashWindow { get; private set; }
+    internal ShareWindow ShareWindow { get; private set; }
 #if DEBUG
     internal DebugWindow? DebugWindow { get; private set; }
 #endif
@@ -46,11 +47,13 @@ internal class WindowManager : IDisposable {
         RWTrackerWindow = new(plugin);
         ConfigWindow = new(plugin);
         SplashWindow = new(plugin);
+        ShareWindow = new(plugin);
         WindowSystem.AddWindow(CCTrackerWindow);
         WindowSystem.AddWindow(FLTrackerWindow);
         WindowSystem.AddWindow(RWTrackerWindow);
         WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(SplashWindow);
+        WindowSystem.AddWindow(ShareWindow);
 
 #if DEBUG
         DebugWindow = new(plugin);
@@ -109,6 +112,10 @@ internal class WindowManager : IDisposable {
 
     internal void OpenConfigWindow() {
         ConfigWindow.IsOpen = true;
+    }
+
+    internal void OpenShareWindow() {
+        ShareWindow.IsOpen = true;
     }
 
     internal void OpenSplashWindow() {

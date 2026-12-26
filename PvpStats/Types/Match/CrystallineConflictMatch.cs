@@ -40,6 +40,9 @@ public class CrystallineConflictMatch : PvpMatch {
     //stats results...
     public CrystallineConflictPostMatch? PostMatch { get; set; }
 
+    //whether the website has this match
+    public bool IsShared { get; set; }
+
     //this might have performance impact if accessed frequently
     [BsonIgnore]
     public CrystallineConflictTeam? LocalPlayerTeam {

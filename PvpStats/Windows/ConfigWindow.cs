@@ -60,6 +60,7 @@ internal class ConfigWindow : Window {
 
     public override void OnOpen() {
         _plugin.DataQueue.QueueDataOperation(Refresh);
+        _plugin.Website.Refresh();
         base.OnOpen();
     }
 
@@ -89,6 +90,12 @@ internal class ConfigWindow : Window {
             using(var tab = ImRaii.TabItem("Misc")) {
                 if(tab) {
                     DrawMiscSettings();
+                }
+            }
+            if(_plugin.Website.Available) {
+                using var tab = ImRaii.TabItem("Website");
+                if(tab) {
+                    DrawWebsiteSettings();
                 }
             }
         }
@@ -684,6 +691,65 @@ internal class ConfigWindow : Window {
                 _plugin.Configuration.Save();
             });
         }
+    }
+
+    private void DrawWebsiteSettings() {
+        var website = _plugin.Website;
+        var busy = website.Busy;
+
+        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Sharing");
+        bool share = _plugin.Configuration.ShareMatchesCC ?? false;
+        if(ImGui.Checkbox("Share my ranked Crystalline Conflict matches", ref share)) {
+            website.SetSharing(share);
+        }
+        ImGuiHelper.HelpMarker(ShareWindow.WhatIsSent);
+        using(ImRaii.Disabled(!share || busy || website.Unsent == 0)) {
+            if(ImGui.Button("Upload past matches")) {
+                website.SendPast();
+            }
+        }
+        ImGui.SameLine();
+        ImGui.Text(website.Unsent == 0 ? "Nothing left to send." : $"{website.Unsent} not sent yet.");
+        ImGui.TextWrapped(website.Status);
+
+        ImGui.Separator();
+        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Your characters");
+        ImGui.TextWrapped("To be named on the website, put the code in the character's profile on the Lodestone, save it, then press Check. " +
+            "Take it out again afterwards. Characters you leave out stay hidden, and nothing shows that they are yours.");
+        if(website.Code is { } code) {
+            ImGui.AlignTextToFramePadding();
+            ImGui.Text($"Code: {code}");
+            ImGui.SameLine();
+            if(ImGui.Button("Copy")) {
+                ImGui.SetClipboardText(code);
+            }
+        } else {
+            ImGui.TextDisabled("You get the code once your first match is sent.");
+        }
+        foreach(var (alias, listed) in website.Characters) {
+            using var id = ImRaii.PushId(alias.FullName);
+            if(listed) {
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(_plugin.Configuration.Colors.Win, "Listed");
+            } else {
+                using var disabled = ImRaii.Disabled(busy || website.Code == null);
+                if(ImGui.Button("Check")) {
+                    website.Check(alias);
+                }
+            }
+            ImGui.SameLine(70f * ImGuiHelpers.GlobalScale);
+            ImGui.Text($"{alias.Name} ({alias.HomeWorld})");
+        }
+
+        ImGui.Separator();
+        ImGui.TextColored(_plugin.Configuration.Colors.Header, "Leave");
+        using(ImRaii.Disabled(busy || _plugin.Configuration.WebsiteToken == null || !ImGui.GetIO().KeyCtrl)) {
+            if(ImGui.Button("Delete my data")) {
+                website.DeleteData();
+            }
+        }
+        ImGuiHelper.HelpMarker("Hold Ctrl to press this. Turns sharing off and deletes what you sent from the website. " +
+            "Matches another player also sent stay there, with you hidden. Nothing on this PC is deleted.");
     }
 
     private void DrawMiscSettings() {

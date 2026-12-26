@@ -1,0 +1,72 @@
+using PvpStats.Types.Match;
+using System;
+using System.Linq;
+
+namespace PvpStats.Services.Website;
+
+/// <summary>
+/// A match as the website takes it: the final scoreboard and nothing else.
+/// Account and content IDs, chat, timelines and replays are never part of it.
+/// </summary>
+public static class WebsiteMatch {
+    private const int PlayerCount = 10;
+
+    /// <summary>Whether a match can be shared: ranked, finished, and with a full scoreboard.</summary>
+    public static bool IsShareable(CrystallineConflictMatch match) =>
+        match.MatchType == CrystallineConflictMatchType.Ranked
+        && match.IsCompleted && !match.IsDeleted && !match.IsSpectated
+        && match.Arena != null && match.MatchEndTime != null && match.LocalPlayer is not null
+        && match.PostMatch is { } post
+        && post.Teams.ContainsKey(CrystallineConflictTeamName.Astra) && post.Teams.ContainsKey(CrystallineConflictTeamName.Umbra)
+        && post.Teams.Values.Sum(x => x.PlayerStats.Count) == PlayerCount
+        && post.Teams.Values.All(x => x.PlayerStats.All(y => y.Player is not null && y.Job != null && y.Team != null));
+
+    public static object Create(CrystallineConflictMatch match) {
+        var post = match.PostMatch!;
+        var after = post.RankAfter;
+        return new {
+            clientId = match.Id.ToString(),
+            map = match.Arena.ToString(),
+            matchType = "Ranked",
+            dataCenter = match.DataCenter,
+            gameVersion = match.GameVersion,
+            endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            durationS = Seconds(post.MatchDuration),
+            winner = TeamName(post.MatchWinner) ?? TeamName(match.MatchWinner),
+            progress = new {
+                Astra = post.Teams[CrystallineConflictTeamName.Astra].Progress,
+                Umbra = post.Teams[CrystallineConflictTeamName.Umbra].Progress,
+            },
+            uploader = new {
+                name = match.LocalPlayer!.Name,
+                world = match.LocalPlayer.HomeWorld,
+                rankAfter = after == null ? null : new {
+                    tier = (int)after.Tier,
+                    riser = after.Riser,
+                    stars = after.Stars,
+                    credit = after.Credit,
+                },
+            },
+            players = post.Teams.Values.SelectMany(x => x.PlayerStats).Select(x => new {
+                name = x.Player!.Name,
+                world = x.Player.HomeWorld,
+                team = TeamName(x.Team),
+                job = x.Job.ToString(),
+                tier = (int)(x.PlayerRank?.Tier ?? ArenaTier.None),
+                riser = x.PlayerRank?.Riser,
+                kills = x.Kills,
+                deaths = x.Deaths,
+                assists = x.Assists,
+                damageDealt = x.DamageDealt,
+                damageTaken = x.DamageTaken,
+                hpRestored = x.HPRestored,
+                crystalS = Seconds(x.TimeOnCrystal),
+            }).ToArray(),
+        };
+    }
+
+    private static int Seconds(TimeSpan time) => (int)Math.Round(time.TotalSeconds);
+
+    private static string? TeamName(CrystallineConflictTeamName? team) =>
+        team is CrystallineConflictTeamName.Astra or CrystallineConflictTeamName.Umbra ? team.ToString() : null;
+}

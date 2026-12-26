@@ -839,6 +839,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                     await _plugin.Storage.UpdateCCTimeline(_currentMatchTimeline);
                 }
                 _ = _plugin.WindowManager.RefreshCCWindow();
+                _plugin.Website.SendNew();
             }
         });
         //matchEndTask.Result.ContinueWith(t => _plugin.WindowManager.RefreshCCWindow());
@@ -865,6 +866,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                     await _plugin.Storage.UpdateCCTimeline(_currentMatchTimeline);
                 }
                 _ = _plugin.WindowManager.RefreshCCWindow();
+                _plugin.Website.SendNew();
             }
         });
         //matchEndTask.Result.ContinueWith(t => _plugin.WindowManager.RefreshCCWindow());

@@ -1,0 +1,176 @@
+using PvpStats.Types.Match;
+using PvpStats.Types.Player;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PvpStats.Services.Website;
+
+/// <summary>
+/// Shares ranked matches with the website, once the player has said yes. What
+/// was sent is marked on the match itself, so anything that fails is simply
+/// still unsent, and goes with the next match or the next start.
+/// </summary>
+internal sealed class WebsiteService : IDisposable {
+    /// <summary>Where the website is. While this is empty nothing about sharing is shown.</summary>
+    private const string DefaultAddress = "";
+
+    private readonly Plugin _plugin;
+    private readonly WebsiteClient? _client;
+    private readonly CancellationTokenSource _cancel = new();
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    //refused by the website: not tried again until the next start
+    private readonly HashSet<string> _refused = [];
+
+    internal bool Available => _client != null;
+    internal bool Busy => _lock.CurrentCount == 0;
+    /// <summary>The last thing worth telling the player.</summary>
+    internal string Status { get; private set; } = "";
+    /// <summary>Matches that could be sent and were not.</summary>
+    internal int Unsent { get; private set; }
+    /// <summary>Everyone ranked matches were played on, and whether the website lists them.</summary>
+    internal IReadOnlyList<(PlayerAlias Alias, bool Listed)> Characters { get; private set; } = [];
+    /// <summary>What goes in a character's Lodestone profile. Null until the website has given it.</summary>
+    internal string? Code { get; private set; }
+
+    internal WebsiteService(Plugin plugin) {
+        _plugin = plugin;
+        var address = WebsiteClient.ParseAddress(plugin.Configuration.WebsiteAddress ?? DefaultAddress);
+        if(address != null) _client = new WebsiteClient(address);
+    }
+
+    public void Dispose() {
+        _cancel.Cancel();
+        _client?.Dispose();
+    }
+
+    /// <summary>Turns sharing on from now on, or off. Matches from before stay until asked for.</summary>
+    internal void SetSharing(bool share) {
+        _plugin.Configuration.ShareMatchesCC = share;
+        if(share) _plugin.Configuration.ShareMatchesFrom ??= DateTime.UtcNow;
+        Save();
+        if(share) SendNew();
+    }
+
+    internal void SendPast() {
+        _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
+        Save();
+        SendNew();
+    }
+
+    /// <summary>Sends what is waiting. Does nothing unless the player shares.</summary>
+    internal void SendNew() {
+        if(_plugin.Configuration.ShareMatchesCC == true) Run(Send);
+    }
+
+    internal void Refresh() => Run(Load);
+
+    internal void Check(PlayerAlias alias) => Run(async client => {
+        Status = $"Checking {alias.Name}...";
+        await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
+        await Load(client);
+        Status = $"{alias.Name} is now on the website. You can take the code out of the profile.";
+    });
+
+    internal void DeleteData() => Run(async client => {
+        _plugin.Configuration.ShareMatchesCC = false;
+        if(_plugin.Configuration.WebsiteToken is { } token) await client.DeleteAccount(token, _cancel.Token);
+        _plugin.Configuration.WebsiteToken = null;
+        _plugin.Configuration.ShareMatchesFrom = null;
+        Code = null;
+        Save();
+        await Mark(x => x.IsShared, false);
+        await Load(client);
+        Status = "Your data was deleted from the website, and sharing is off.";
+    });
+
+    private void Run(Func<WebsiteClient, Task> work) {
+        if(_client is not { } client) return;
+        Task.Run(async () => {
+            try {
+                await _lock.WaitAsync(_cancel.Token);
+                try {
+                    await work(client);
+                } finally {
+                    _lock.Release();
+                }
+            } catch(OperationCanceledException) {
+                //the plugin is closing
+            } catch(WebsiteException e) {
+                _plugin.Log.Warning($"Website: {e.Message}");
+                Status = e.Message;
+                if(e.Status == HttpStatusCode.Unauthorized) {
+                    //it no longer knows this install, so the next try starts anew
+                    _plugin.Configuration.WebsiteToken = null;
+                    Code = null;
+                    Save();
+                }
+            } catch(Exception e) {
+                _plugin.Log.Error(e, "Website: failed.");
+                Status = "Something went wrong. The details are in /xllog.";
+            }
+        });
+    }
+
+    private async Task Send(WebsiteClient client) {
+        var from = _plugin.Configuration.ShareMatchesFrom ?? DateTime.UtcNow;
+        var waiting = (await Matches()).Where(x => !x.IsShared && x.MatchEndTime >= from && !_refused.Contains(x.Id.ToString()))
+            .OrderBy(x => x.MatchEndTime).ToList();
+        if(waiting.Count > 0) {
+            var token = await Token(client);
+            int sent = 0;
+            foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
+                //turned off half way
+                if(_plugin.Configuration.ShareMatchesCC != true) break;
+                Status = $"Sending {sent} of {waiting.Count}...";
+                var results = await client.Upload(token, batch.Select(WebsiteMatch.Create), _cancel.Token);
+                foreach(var result in results.Where(x => x.Status == "rejected" && x.ClientId != null)) {
+                    _refused.Add(result.ClientId!);
+                    _plugin.Log.Warning($"Website: refused match {result.ClientId}: {result.Reason}");
+                }
+                var accepted = results.Where(x => x.Status is "created" or "duplicate").Select(x => x.ClientId).ToHashSet();
+                await Mark(x => accepted.Contains(x.Id.ToString()), true);
+                sent += accepted.Count;
+            }
+            Status = $"Sent {sent} {(sent == 1 ? "match" : "matches")}.";
+        }
+        await Load(client);
+    }
+
+    private async Task Load(WebsiteClient client) {
+        var matches = await Matches();
+        Unsent = matches.Count(x => !x.IsShared && !_refused.Contains(x.Id.ToString()));
+        var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
+        Characters = played.Select(x => (x, false)).ToList();
+        if(_plugin.Configuration.WebsiteToken is not { } token) return;
+        var account = await client.Account(token, _cancel.Token);
+        Code = account.Code;
+        Characters = played.Select(x => (x, account.Characters.Any(y => x.Equals($"{y.Name} {y.World}")))).ToList();
+    }
+
+    private async Task<string> Token(WebsiteClient client) {
+        if(_plugin.Configuration.WebsiteToken is { } known) return known;
+        var token = await client.Register(_cancel.Token);
+        _plugin.Configuration.WebsiteToken = token;
+        Save();
+        return token;
+    }
+
+    private Task<List<CrystallineConflictMatch>> Matches() =>
+        _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches.Where(WebsiteMatch.IsShareable).ToList());
+
+    //looks the matches up again, so nothing changed on them while they were being sent is lost
+    private async Task Mark(Func<CrystallineConflictMatch, bool> which, bool shared) =>
+        await await _plugin.DataQueue.QueueDataOperation(async () => {
+            var matches = _plugin.CCCache.Matches.Where(which).ToList();
+            if(matches.Count == 0) return;
+            matches.ForEach(x => x.IsShared = shared);
+            await _plugin.Storage.UpdateCCMatches(matches);
+        });
+
+    private void Save() => _plugin.DataQueue.QueueDataOperation(_plugin.Configuration.Save);
+}

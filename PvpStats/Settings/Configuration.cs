@@ -28,6 +28,16 @@ public class Configuration : IPluginConfiguration {
     public bool? EnableTimelineRW { get; set; }
 
     public bool? DisableMatchGuardsRW { get; set; }
+
+    //null until the player has answered
+    public bool? ShareMatchesCC { get; set; }
+    //only matches that ended after this are sent
+    public DateTime? ShareMatchesFrom { get; set; }
+    //what the website knows this install by. whoever has it can send and delete matches in the player's name
+    public string? WebsiteToken { get; set; }
+    //only set by hand, to test against another website
+    public string? WebsiteAddress { get; set; }
+
     public bool EnablePlayerLinking { get; set; } = true;
     public bool EnableAutoPlayerLinking { get; set; } = true;
     public bool EnableManualPlayerLinking { get; set; } = true;
