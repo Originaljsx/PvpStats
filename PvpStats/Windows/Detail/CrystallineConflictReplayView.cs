@@ -52,7 +52,8 @@ internal class CrystallineConflictReplayView {
     private readonly List<ReplayMarker> _markers = [];
     //when each heat wave begins, from the timeline's arena events
     private readonly List<float> _heatWaves = [];
-    private readonly Dictionary<ReplayMarker, string> _castNames = [];
+    //each time a sandpit creature is up
+    private readonly List<(ReplayMarkerKind Kind, Vector2 Position, float From, float To)> _creatures = [];
     private readonly bool _hasKits;
     //kits are drawn with the Standard-issue Elixir's icon
     private readonly uint _kitIcon;
@@ -134,21 +135,34 @@ internal class CrystallineConflictReplayView {
         }
         _knockouts = [.. _knockouts.OrderBy(x => x.Time)];
 
-        //a cast is named after whoever was standing there casting. the bombs' own are left out: their fuse counts them down
-        foreach(var marker in replay.Markers ?? []) {
-            if(marker.Kind != ReplayMarkerKind.Cast) {
-                _markers.Add(marker);
-                continue;
+        foreach(var marker in (replay.Markers ?? []).OrderBy(x => x.Start)) {
+            //the creatures are drawn from their casts instead
+            if(ArenaEventData.IsSandpitCreature(marker.Kind)) continue;
+            if(marker.Kind == ReplayMarkerKind.Cast) {
+                //the bombs' own casts are left out: their fuse counts them down
+                if(!ArenaEventData.Casts.TryGetValue(marker.Id, out var cast)) continue;
+                if(ArenaEventData.IsSandpitCreature(cast.Caster)) {
+                    Vector2 position = new(marker.X, marker.Z);
+                    float from = marker.Start - ArenaEventData.CreatureBeforeSeconds, to = marker.End + ArenaEventData.CreatureAfterSeconds;
+                    //the antlion casts twice at once
+                    int same = _creatures.FindIndex(x => x.Kind == cast.Caster && Vector2.Distance(x.Position, position) < 2f && from <= x.To && to >= x.From);
+                    if(same >= 0) {
+                        _creatures[same] = (cast.Caster, position, Math.Min(_creatures[same].From, from), Math.Max(_creatures[same].To, to));
+                    } else {
+                        _creatures.Add((cast.Caster, position, from, to));
+                    }
+                }
             }
-            var caster = (replay.Markers ?? []).Where(x => x.Kind != ReplayMarkerKind.Cast && x.Start <= marker.Start + 0.5f && x.End >= marker.Start - 0.5f)
-                .Select(x => (Marker: x, Distance: Vector2.Distance(MarkerPositionAt(x, marker.Start), new(marker.X, marker.Z))))
-                .Where(x => x.Distance < 2f).OrderBy(x => x.Distance).FirstOrDefault().Marker;
-            if(caster?.Kind == ReplayMarkerKind.Bomb) continue;
-            _castNames[marker] = caster != null ? ArenaEventData.CastName(caster.Kind, marker.End - marker.Start) : "";
             _markers.Add(marker);
         }
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
+        }
+        if(_heatWaves.Count == 0) {
+            //the first healing circles come as it begins
+            foreach(var circle in _markers.Where(x => x.Kind == ReplayMarkerKind.GeyserCircle)) {
+                if(_heatWaves.Count == 0 || circle.Start > _heatWaves[^1] + ArenaEventData.HeatWaveLength + 5f) _heatWaves.Add(circle.Start);
+            }
         }
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
@@ -529,35 +543,65 @@ internal class CrystallineConflictReplayView {
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
         }
 
-        //heat wave: geysers at both sandpits
+        //heat wave: a geyser in the middle of both sandpits. its healing circles are markers of their own
         foreach(float start in _heatWaves) {
             float left = start + ArenaEventData.HeatWaveLength - _time;
             if(_time < start || left <= 0) continue;
             foreach(var (x, z) in ArenaEventData.Sandpits) {
                 var point = toScreen(new(x, z));
-                drawList.AddCircleFilled(point, zoom * 10f, 0x3040C8FF, 40);
-                drawList.AddCircle(point, zoom * 10f, 0xC040C8FF, 40, 1.5f);
-                Label(point, $"Geyser {MathF.Ceiling(left):0}s");
-                if(canvasHovered && Vector2.Distance(mouse, point) <= zoom * 10f) {
-                    ImGui.SetTooltip("Heat wave: everyone takes 5,000 every 3s.\nStanding in a geyser's circles heals 15,000 and fills the limit gauge.");
+                float r = MathF.Max(zoom * ArenaEventData.GeyserRadius, small);
+                drawList.AddCircleFilled(point, r, 0x803C45E0, 32);
+                drawList.AddCircle(point, r, 0xFF3C45E0, 32, 1.5f);
+                Label(point + new Vector2(0, r + ImGui.GetTextLineHeight() / 2f + 2f), $"Heat wave {MathF.Ceiling(left):0}s");
+                if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
+                    ImGui.SetTooltip("Geyser: hits for 15,000 and knocks back.\nHeat wave: everyone takes 5,000 every 3s. The blue circles around the geysers heal it back.");
                 }
             }
+        }
+
+        foreach(var (kind, position, from, to) in _creatures) {
+            if(_time < from || _time > to) continue;
+            var (text, tip) = kind switch {
+                ReplayMarkerKind.Antlion => ("An", "Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one."),
+                ReplayMarkerKind.Sabotender => ("Sa", "Sabotender: 100,000 Needles, split between everyone in range."),
+                _ => ("Ac", "Acutender: a shield split between everyone in range."),
+            };
+            Dot(toScreen(position), big, 0xFF804080, text, tip);
         }
 
         foreach(var marker in _markers) {
             if(_time < marker.Start) continue;
             if(marker.Kind == ReplayMarkerKind.Cast) {
-                //a ring that fills until it lands
+                //what it will hit, and a ring that fills until it lands
                 if(_time > marker.End) continue;
+                var (caster, name, radius) = ArenaEventData.Casts[marker.Id];
                 var at = toScreen(new(marker.X, marker.Z));
+                if(radius > 0) {
+                    uint reach = caster == ReplayMarkerKind.Acutender ? 0x0050D050u : 0x003C45E0u;
+                    drawList.AddCircleFilled(at, zoom * radius, reach | 0x28000000, 64);
+                    drawList.AddCircle(at, zoom * radius, reach | 0xC0000000, 64, 1.5f);
+                }
                 float done = Math.Clamp((_time - marker.Start) / MathF.Max(0.01f, marker.End - marker.Start), 0, 1);
                 drawList.AddCircle(at, big + 6f, 0x80FFFFFF, 32, 2f);
                 drawList.PathArcTo(at, big + 6f, -MathF.PI / 2f, -MathF.PI / 2f + MathF.Tau * done, 32);
                 drawList.PathStroke(0xFF3C45E0, ImDrawFlags.None, 3f);
-                string name = _castNames.GetValueOrDefault(marker, "");
-                //the antlion's two casts are in the same place: the longer one goes on the line below
-                float line = name == "Devour" ? ImGui.GetTextLineHeight() : 0;
-                Label(at + new Vector2(0, big + 16f + line), $"{name} {MathF.Max(0, marker.End - _time):0.0}s".Trim());
+                //the antlion's two casts are in the same place: the second to land goes on the line below
+                float line = marker.Id == ArenaEventData.Devour ? ImGui.GetTextLineHeight() : 0;
+                Label(at + new Vector2(0, big + 16f + line), $"{name} {MathF.Max(0, marker.End - _time):0.0}s");
+                continue;
+            }
+            if(marker.Kind == ReplayMarkerKind.GeyserCircle) {
+                //fills from the middle, then flashes as it heals
+                float heal = marker.End + ArenaEventData.GeyserCircleDelay;
+                if(_time > heal + 0.5f) continue;
+                var at = toScreen(new(marker.X, marker.Z));
+                float r = zoom * ArenaEventData.GeyserRadius;
+                float done = Math.Clamp((_time - marker.Start) / MathF.Max(0.01f, heal - marker.Start), 0, 1);
+                drawList.AddCircleFilled(at, r * done, done < 1f ? 0x60FFC040u : 0xC0FFE0A0u, 24);
+                drawList.AddCircle(at, r, 0xFFFFC040, 24, 1.5f);
+                if(canvasHovered && Vector2.Distance(mouse, at) <= r) {
+                    ImGui.SetTooltip("Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.");
+                }
                 continue;
             }
             if(_time > marker.End + 0.3f) continue;
@@ -621,10 +665,7 @@ internal class CrystallineConflictReplayView {
                     if(Vector2.Distance(MarkerPosition(marker), new(marker.X, marker.Z)) < 3f) break;
                     var (text, tip) = marker.Kind switch {
                         ReplayMarkerKind.Yojimbo => ("Yo", "Clockwork yojimbo: Tsujigiri, about 100,000."),
-                        ReplayMarkerKind.Onmyoji => ("On", "Clockwork onmyoji: its gaze shrinks you for 15s."),
-                        ReplayMarkerKind.Antlion => ("An", "Red Sands antlion: pulls in, then Devour for 99,999."),
-                        ReplayMarkerKind.Sabotender => ("Sa", "Sabotender: 100,000 Needles, split between everyone in range."),
-                        _ => ("Ac", "Acutender: a shield split between everyone in range."),
+                        _ => ("On", "Clockwork onmyoji: its gaze shrinks you for 15s."),
                     };
                     Dot(point, big, 0xFF804080, text, tip);
                     break;

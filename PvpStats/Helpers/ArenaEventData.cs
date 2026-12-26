@@ -49,6 +49,8 @@ public enum ReplayMarkerKind {
     TrickFloor = 12,
     //one flip of a trick floor, at Start
     Flip = 13,
+    //one of a heat wave's healing circles: on the ground from Start, heals at End
+    GeyserCircle = 14,
 }
 
 /// <summary>
@@ -62,6 +64,7 @@ public static class ArenaEventData {
     public const uint BombCoreNameId = 11351;
     public const uint FeatherNameId = 11353;
     public const uint TrickFloorNameId = 12317;
+    public const uint GeyserNameId = 12674;
 
     //actions
     public const uint TurbulenceFeather = 28727;    //launched from a feather: Blackfeather Boost, no fall damage
@@ -74,6 +77,7 @@ public static class ArenaEventData {
     public const uint HundredThousandNeedles = 35752;
     public const uint TherapeuticNeedles = 35753;
     public const uint Landslip = 35754;
+    public const uint SandpearlShroud = 35755;      //a geyser's healing circle
 
     public static readonly HashSet<uint> Actions = [
         TurbulenceFeather, TurbulenceLaunch, Tsujigiri, Onmyojutsu, WellPaid, TatamiTwist, Devour, HundredThousandNeedles, TherapeuticNeedles, Landslip,
@@ -124,22 +128,32 @@ public static class ArenaEventData {
     /// <summary>How long before each of the two the game shows where it will hit: their cast time.</summary>
     public const float BombTelegraphSeconds = 3f;
 
-    /// <summary>
-    /// What a cast is called, by who is casting: the game does not say which action it is.
-    /// The antlion casts two at once, told apart by how long they take.
-    /// </summary>
-    public static string CastName(ReplayMarkerKind caster, float seconds) => caster switch {
-        ReplayMarkerKind.Yojimbo => "Tsujigiri",
-        ReplayMarkerKind.Onmyoji => "Onmyojutsu",
-        ReplayMarkerKind.Sabotender => "100,000 Needles",
-        ReplayMarkerKind.Acutender => "Therapeutic Needles",
-        ReplayMarkerKind.Antlion => seconds > 5.5f ? "Devour" : "Landslip",
-        _ => "",
+    /// <summary>The casts the replay shows: who uses it, its name, and how far it reaches. The gaze reaches too far to be worth drawing.</summary>
+    public static readonly Dictionary<uint, (ReplayMarkerKind Caster, string Name, float Radius)> Casts = new() {
+        { Tsujigiri, (ReplayMarkerKind.Yojimbo, "Tsujigiri", 15f) },
+        { Onmyojutsu, (ReplayMarkerKind.Onmyoji, "Onmyojutsu", 0) },
+        { HundredThousandNeedles, (ReplayMarkerKind.Sabotender, "100,000 Needles", 22f) },
+        { TherapeuticNeedles, (ReplayMarkerKind.Acutender, "Therapeutic Needles", 22f) },
+        { Landslip, (ReplayMarkerKind.Antlion, "Landslip", 22f) },
+        { Devour, (ReplayMarkerKind.Antlion, "Devour", 6f) },
     };
+
+    /// <summary>
+    /// The sandpit creatures. The client has them all match long, hidden and often still in the pit,
+    /// so they are only shown around their casts: up about 2s before, and gone about 4s after.
+    /// </summary>
+    public static bool IsSandpitCreature(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
+    public const float CreatureBeforeSeconds = 2f;
+    public const float CreatureAfterSeconds = 4f;
+
     /// <summary>Everyone is launched this long after the feathers appear.</summary>
     public const float FeatherSeconds = 20f;
     /// <summary>A heat wave, and its geysers at the two sandpits, last this long.</summary>
     public const float HeatWaveLength = 40f;
+    /// <summary>The geyser itself, in the middle of the sandpit, hits and knocks back this far out. Its healing circles are the same size.</summary>
+    public const float GeyserRadius = 2f;
+    /// <summary>A healing circle heals this long after its cast ends.</summary>
+    public const float GeyserCircleDelay = 0.3f;
     /// <summary>The Red Sands sandpits, where the geysers and creatures come up.</summary>
     public static readonly (float X, float Z)[] Sandpits = [(52f, 8f), (-52f, -8f)];
 

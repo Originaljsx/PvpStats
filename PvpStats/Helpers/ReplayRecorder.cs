@@ -40,8 +40,8 @@ internal class ReplayRecorder {
     private readonly List<ReplayMarker> _markers = [];
     //object id -> its marker while it is on the field, and when it was last seen
     private readonly Dictionary<ulong, (ReplayMarker Marker, float Seen)> _live = [];
-    //object id -> when the cast being followed lands
-    private readonly Dictionary<ulong, float> _casts = [];
+    //object id -> the cast being followed
+    private readonly Dictionary<ulong, ReplayMarker> _casts = [];
     private readonly LimitGaugeTrack _limitGauge = new();
     private readonly LimitGaugeReader _limitGaugeReader = new();
     //seconds between kept positions of something that moves
@@ -136,12 +136,20 @@ internal class ReplayRecorder {
         }
     }
 
-    /// <summary>An arena NPC is casting. Each cast is kept once.</summary>
-    public void SeeCast(ulong id, uint actionId, float start, float end, float x, float z) {
+    /// <summary>
+    /// An arena NPC is casting. Each cast is kept once, where it was last seen: one that has
+    /// just moved is still in its old place when the cast begins.
+    /// </summary>
+    public void SeeCast(ulong id, ReplayMarkerKind kind, uint actionId, float start, float end, float x, float z) {
         lock(_lock) {
-            if(_casts.TryGetValue(id, out float landing) && start < landing - 0.05f) return;
-            _casts[id] = end;
-            _markers.Add(new() { Kind = ReplayMarkerKind.Cast, Id = actionId, Start = start, End = end, X = x, Z = z });
+            if(_casts.TryGetValue(id, out var cast) && start < cast.End - 0.05f) {
+                cast.X = x;
+                cast.Z = z;
+                return;
+            }
+            cast = new() { Kind = kind, Id = actionId, Start = start, End = end, X = x, Z = z };
+            _casts[id] = cast;
+            _markers.Add(cast);
         }
     }
 
