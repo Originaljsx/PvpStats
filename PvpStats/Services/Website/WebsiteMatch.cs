@@ -1,5 +1,6 @@
 using PvpStats.Types.Match;
 using PvpStats.Types.Match.Timeline;
+using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +9,7 @@ namespace PvpStats.Services.Website;
 
 /// <summary>
 /// A match as the website takes it: the final scoreboard and, for players who
-/// agreed to it, the Advanced columns and the 2D replay. Account and content
+/// agreed to it, the Advanced columns, the 2D replay and what the other tabs show. Account and content
 /// IDs and chat are never part of it.
 /// </summary>
 internal static class WebsiteMatch {
@@ -25,11 +26,13 @@ internal static class WebsiteMatch {
         && post.Teams.Values.All(x => x.PlayerStats.All(y => y.Player is not null && y.Job != null && y.Team != null));
 
     /// <param name="timeline">Null to send only the game's own scoreboard.</param>
-    public static object Create(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline) {
+    /// <param name="events">Whether what the Timeline, Graphs and Actions tabs show goes along.</param>
+    public static object Create(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, bool events) {
         var post = match.PostMatch!;
         var rows = post.Teams.Values.SelectMany(x => x.PlayerStats).ToList();
         var left = Left(match);
         var after = post.RankAfter;
+        List<PlayerAlias> everyone = [.. rows.Select(x => x.Player!), .. left.Select(x => x.Player.Alias)];
         return new {
             clientId = match.Id.ToString(),
             map = match.Arena.ToString(),
@@ -53,7 +56,8 @@ internal static class WebsiteMatch {
                     credit = after.Credit,
                 },
             },
-            replay = WebsiteDetails.Replay(match, timeline, [.. rows.Select(x => x.Player!), .. left.Select(x => x.Player.Alias)]),
+            replay = WebsiteDetails.Replay(match, timeline, everyone),
+            timeline = events ? WebsiteTimeline.Create(match, timeline, everyone) : null,
             players = rows.Select(x => new {
                 name = x.Player!.Name,
                 world = x.Player.HomeWorld,

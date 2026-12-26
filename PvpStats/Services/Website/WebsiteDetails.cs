@@ -141,7 +141,7 @@ internal static class WebsiteDetails {
         values?.Where(x => x.Value >= 0.5).ToDictionary(x => x.Key.ToString(), x => Whole(x.Value));
 
     //the first value, then the change to each next one
-    private static int[] Steps(IEnumerable<int> values) {
+    internal static int[] Steps(IEnumerable<int> values) {
         int last = 0;
         return values.Select(x => {
             int step = x - last;

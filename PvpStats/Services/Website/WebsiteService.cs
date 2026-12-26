@@ -53,7 +53,8 @@ internal sealed class WebsiteService : IDisposable {
 
     /// <summary>Whether there is a question the player has not answered yet.</summary>
     internal bool HasQuestion => Available && (_plugin.Configuration.ShareMatchesCC == null
-        || (_plugin.Configuration.ShareMatchesCC == true && _plugin.Configuration.ShareDetailsCC == null));
+        || (_plugin.Configuration.ShareMatchesCC == true && (_plugin.Configuration.ShareDetailsCC == null
+            || (_plugin.Configuration.ShareDetailsCC == true && _plugin.Configuration.ShareTimelineCC == null))));
 
     /// <summary>Turns sharing on from now on, or off. Matches from before stay until asked for.</summary>
     internal void SetSharing(bool share) {
@@ -61,6 +62,7 @@ internal sealed class WebsiteService : IDisposable {
         if(share) {
             _plugin.Configuration.ShareMatchesFrom ??= DateTime.UtcNow;
             _plugin.Configuration.ShareDetailsCC ??= true;
+            _plugin.Configuration.ShareTimelineCC ??= true;
         }
         Save();
         if(share) SendNew();
@@ -69,12 +71,22 @@ internal sealed class WebsiteService : IDisposable {
     /// <summary>Whether the Advanced columns and the 2D replay go along. Turning it on sends them for matches already sent.</summary>
     internal void SetDetails(bool share) {
         _plugin.Configuration.ShareDetailsCC = share;
+        if(share) _plugin.Configuration.ShareTimelineCC ??= true;
         Save();
-        if(share) Run(async client => {
-            await Mark(x => x.IsShared, false);
-            await Send(client);
-        });
+        if(share) SendAgain();
     }
+
+    /// <summary>Whether the timeline, graphs and actions go along too. Turning it on sends them for matches already sent.</summary>
+    internal void SetTimeline(bool share) {
+        _plugin.Configuration.ShareTimelineCC = share;
+        Save();
+        if(share) SendAgain();
+    }
+
+    private void SendAgain() => Run(async client => {
+        await Mark(x => x.IsShared, false);
+        await Send(client);
+    });
 
     internal void SendPast() {
         _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
@@ -215,13 +227,13 @@ internal sealed class WebsiteService : IDisposable {
         _plugin.DataQueue.QueueDataOperation(() => matches.Select(x => {
             if(_plugin.Configuration.ShareDetailsCC == true) {
                 try {
-                    return WebsiteMatch.Create(x, _plugin.CCCache.GetTimeline(x));
+                    return WebsiteMatch.Create(x, _plugin.CCCache.GetTimeline(x), _plugin.Configuration.ShareTimelineCC == true);
                 } catch(Exception e) {
                     //the scoreboard is still worth sending
-                    _plugin.Log.Error(e, $"Website: could not read the replay of match {x.Id}.");
+                    _plugin.Log.Error(e, $"Website: could not read the details of match {x.Id}.");
                 }
             }
-            return WebsiteMatch.Create(x, null);
+            return WebsiteMatch.Create(x, null, false);
         }).ToList());
 
     //looks the matches up again, so nothing changed on them while they were being sent is lost

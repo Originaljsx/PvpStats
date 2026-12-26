@@ -35,6 +35,8 @@ public class Configuration : IPluginConfiguration {
     public DateTime? ShareMatchesFrom { get; set; }
     //whether the Advanced columns and the 2D replay go along. null until the player has answered
     public bool? ShareDetailsCC { get; set; }
+    //whether the timeline, graphs and actions go along with those. null until the player has answered
+    public bool? ShareTimelineCC { get; set; }
     //what the website knows this install by. whoever has it can send and delete matches in the player's name
     public string? WebsiteToken { get; set; }
     //only set by hand, to test against another website

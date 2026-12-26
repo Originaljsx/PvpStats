@@ -718,6 +718,13 @@ internal class ConfigWindow : Window {
                 website.SetDetails(details);
             }
             ImGuiHelper.HelpMarker("Without these, matches only show the default scoreboard. Turning this on uploads this season's matches again to add them.");
+            if(details) {
+                bool timeline = _plugin.Configuration.ShareTimelineCC ?? false;
+                if(ImGui.Checkbox("Include timeline, graphs and actions", ref timeline)) {
+                    website.SetTimeline(timeline);
+                }
+                ImGuiHelper.HelpMarker("The same as those tabs in the match details. Turning this on uploads this season's matches again to add them.");
+            }
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
             ImGui.TextWrapped("Paste it into your character profile text. This proves the character is yours. " +

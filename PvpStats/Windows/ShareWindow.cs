@@ -8,7 +8,7 @@ namespace PvpStats.Windows;
 /// <summary>Asks once whether to share ranked matches. Closing it without an answer asks again next time.</summary>
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
-        "Uploads the scoreboard, advanced stats, 2D replay and your rank for ranked Crystalline Conflict matches from this season.\n\n" +
+        "Uploads the scoreboard, advanced stats, 2D replay, timeline, graphs, actions and your rank for ranked Crystalline Conflict matches from this season.\n\n" +
         "All ten players' character names are public on the website.\n\n" +
         "Chat, account IDs and other game modes are never uploaded.";
 
@@ -25,7 +25,11 @@ internal class ShareWindow : Window {
 
     public override void Draw() {
         if(_plugin.Configuration.ShareMatchesCC == true) {
-            DrawDetailsQuestion();
+            if(_plugin.Configuration.ShareDetailsCC == true) {
+                DrawTimelineQuestion();
+            } else {
+                DrawDetailsQuestion();
+            }
             return;
         }
         ImGui.TextWrapped("Upload your ranked matches to ccstats.vercel.app? It has standings, player profiles and match history.");
@@ -43,7 +47,7 @@ internal class ShareWindow : Window {
 
     //for players who agreed to share before replays were part of it
     private void DrawDetailsQuestion() {
-        ImGui.TextWrapped("ccstats.vercel.app now supports advanced stats and 2D replays. Replays show where all ten players moved.");
+        ImGui.TextWrapped("ccstats.vercel.app now supports advanced stats, 2D replays, timelines, graphs and actions. They show where all ten players moved and what they used.");
         ImGui.Spacing();
         ImGui.TextWrapped("Upload them too? Your matches from this season will be uploaded again to add them. " +
             "All ten players' character names are now public on the website.");
@@ -54,6 +58,25 @@ internal class ShareWindow : Window {
         if(ImGui.Button("Upload them", size)) AnswerDetails(true);
         ImGui.SameLine();
         if(ImGui.Button("Scoreboard only", size)) AnswerDetails(false);
+    }
+
+    //for players who already share replays from before the timeline was part of it
+    private void DrawTimelineQuestion() {
+        ImGui.TextWrapped("ccstats.vercel.app now supports the Timeline, Graphs and Actions tabs. They show what all ten players used, and when.");
+        ImGui.Spacing();
+        ImGui.TextWrapped("Upload them too? Your matches from this season will be uploaded again to add them.");
+        ImGui.Spacing();
+        ImGui.TextWrapped("You can change this in Settings > Website.");
+        ImGui.Spacing();
+        var size = new Vector2(120f, 0f) * ImGuiHelpers.GlobalScale;
+        if(ImGui.Button("Upload them", size)) AnswerTimeline(true);
+        ImGui.SameLine();
+        if(ImGui.Button("Don't upload", size)) AnswerTimeline(false);
+    }
+
+    private void AnswerTimeline(bool share) {
+        _plugin.Website.SetTimeline(share);
+        IsOpen = false;
     }
 
     private void AnswerDetails(bool share) {
