@@ -104,8 +104,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     //the match has data for the columns the game does not give: shielding, effective healing, damage mitigated and so on
     private bool _hasAdvancedData;
     private bool AdvancedScoreboard => Plugin.Configuration.ShowAdvancedScoreboardCC ?? false;
-    //the Healing Reduced column is off unless ticked
-    private bool ShowHealingReduced => _hasHealingReduced && (Plugin.Configuration.ShowHealingReducedCC ?? false);
     //arena events: eruption, turbulence, pneumatic parade, heat wave, sandpit creatures
     private bool _arenaEventFilter = true;
     //each bomb core picked up on the Volcanic Heart
@@ -824,7 +822,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             ImGuiHelper.HelpMarker("Adds shielding, effective HP restored, damage mitigated and healing reduced, with extra options.");
         }
 
-        if(_mitigation != null || _amplification != null || _hasHealingReduced || _healing != null) {
+        if(_mitigation != null || _amplification != null || _healing != null) {
             ImGui.NewLine();
         }
         if(_mitigation != null) {
@@ -851,18 +849,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             }
             ImGuiHelper.HelpMarker("Adds the extra damage other players dealt because of this player's buffs and debuffs, like Toxikon, Chain Stratagem, Embolden or Frontline March.\n\nIt isn't removed from the players who dealt it, and team totals stay the same. Direct hits only, no damage over time.\n\nHover Damage Dealt for a breakdown.");
         }
-        if(_hasHealingReduced) {
-            using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
-                ImGui.SameLine();
-            }
-            bool showHealingReduced = Plugin.Configuration.ShowHealingReducedCC ?? false;
-            if(ImGui.Checkbox("Healing Reduced", ref showHealingReduced)) {
-                Plugin.Configuration.ShowHealingReducedCC = showHealingReduced;
-                _scoreboardRefit = 2;
-                Plugin.DataQueue.QueueDataOperation(Plugin.Configuration.Save);
-            }
-            ImGuiHelper.HelpMarker("Adds a column for enemy healing cut by a player's Sole Survivor, Biolytic or Clawed Muse.");
-        }
         if(_healing != null) {
             using(var _ = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, ImGui.GetStyle().ItemSpacing * 2.5f * ImGuiHelpers.GlobalScale)) {
                 ImGui.SameLine();
@@ -884,7 +870,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         var drawShields = _shields != null && !Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
 
         //hiding columns old matches have no data for
-        var totalColumns = 15 + (_hasEffectiveHealing ? 1 : 0) + (drawShields ? 2 : 0) + (_mitigation != null ? 1 : 0) + (ShowHealingReduced ? 1 : 0);
+        var totalColumns = 15 + (_hasEffectiveHealing ? 1 : 0) + (drawShields ? 2 : 0) + (_mitigation != null ? 1 : 0) + (_hasHealingReduced ? 1 : 0);
         //a table keeps which columns are shown by their position, so each set of columns needs its own id
         using var table = ImRaii.Table($"postmatchplayers##{Match.Id}{totalColumns}", totalColumns, tableFlags);
         if(!table) return;
@@ -908,7 +894,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         if(_mitigation != null) {
             ImGui.TableSetupColumn("Damage Mitigated", widthStyle, ImGuiHelpers.GlobalScale * 70f, (uint)ScoreboardColumn.DamageMitigated);
         }
-        if(ShowHealingReduced) {
+        if(_hasHealingReduced) {
             ImGui.TableSetupColumn("Healing Reduced", widthStyle, ImGuiHelpers.GlobalScale * 65f, (uint)ScoreboardColumn.HealingReduced);
         }
         ImGui.TableSetupColumn("Time on Crystal", widthStyle, ImGuiHelpers.GlobalScale * 60f, (uint)ScoreboardColumn.TimeOnCrystal);
@@ -963,7 +949,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             ImGuiHelper.DrawTableHeader("Damage\nMitigated");
             ImGuiHelper.WrappedTooltip("Damage prevented by the player's damage reductions, such as Guard, Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated per hit from the damage that got through. Hits nullified by Mesotes count as that action's usual damage. Direct hits only, no damage over time.");
         }
-        if(ShowHealingReduced && ImGui.TableNextColumn()) {
+        if(_hasHealingReduced && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Healing\nReduced");
             ImGuiHelper.WrappedTooltip("Enemy healing cut by the player's Sole Survivor (Plunge), Biolytic (Biolysis) and Clawed Muse, 15% each.\n\nCalculated from each heal that landed on an affected player, overhealing included. Standard-issue Elixir and heals that come from damage dealt aren't reduced, so they don't count.");
         }
@@ -1039,7 +1025,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 if(_mitigation != null && ImGui.TableNextColumn()) {
                     ImGuiHelper.DrawNumericCell($"{TeamMitigated(row.Key):f0}", -11f);
                 }
-                if(ShowHealingReduced && ImGui.TableNextColumn()) {
+                if(_hasHealingReduced && ImGui.TableNextColumn()) {
                     ImGuiHelper.DrawNumericCell($"{TeamHealingReduced(row.Key):f0}", -11f);
                 }
                 if(ImGui.TableNextColumn()) {
@@ -1159,7 +1145,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 ImGuiHelper.DrawNumericCell(ShowPercentages ? $"{share:P1}" : $"{mitigated:f0}", -11f, textColor);
                 DrawMitigationTooltip(playerMitigation);
             }
-            if(ShowHealingReduced && ImGui.TableNextColumn()) {
+            if(_hasHealingReduced && ImGui.TableNextColumn()) {
                 double reduced = HealingReduced(playerHealing);
                 double teamReduced = player?.Team is { } reducedTeam ? TeamHealingReduced(reducedTeam) : 0;
                 double share = teamReduced > 0 ? reduced / teamReduced : 0;
