@@ -104,7 +104,7 @@ public static class ArenaEventData {
     };
 
     /// <summary>These move, or wait off the field until their event, so their path is kept.</summary>
-    public static bool Moves(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Tornado or ReplayMarkerKind.Yojimbo or ReplayMarkerKind.Onmyoji
+    public static bool Moves(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Feather or ReplayMarkerKind.Tornado or ReplayMarkerKind.Yojimbo or ReplayMarkerKind.Onmyoji
         or ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
 
     /// <summary>
@@ -148,6 +148,20 @@ public static class ArenaEventData {
 
     /// <summary>Everyone is launched this long after the feathers appear.</summary>
     public const float FeatherSeconds = 20f;
+    /// <summary>The tornadoes are gone this long after the launch.</summary>
+    public const float TornadoSeconds = 36f;
+    /// <summary>A feather someone caught is gone 23s after it appears, any other after 25s.</summary>
+    public const float FeatherCaughtSeconds = 24f;
+    /// <summary>
+    /// Until the launch each feather goes round one of these loops, either way: left, top, right and
+    /// bottom, in yalms.
+    /// </summary>
+    public static readonly (float X0, float Z0, float X1, float Z1)[] FeatherLoops = [
+        (-78.7f, 8.7f, -60.1f, 30f), (-28f, 0, 0, 17.1f), (0, -17.1f, 28f, 0), (60.1f, -30f, 78.7f, -8.7f),
+    ];
+    /// <summary>An orb or a pile of gold stays in the object table this long after someone takes it.</summary>
+    public const float TakenSeconds = 3.1f;
+    public static bool IsTaken(ReplayMarkerKind kind) => kind is ReplayMarkerKind.BombOrb or ReplayMarkerKind.SwiftOrb or ReplayMarkerKind.Gold;
     /// <summary>A heat wave, and its geysers at the two sandpits, last this long.</summary>
     public const float HeatWaveLength = 40f;
     /// <summary>The geyser itself, in the middle of the sandpit, hits and knocks back this far out. Its healing circles are the same size.</summary>
@@ -161,6 +175,7 @@ public static class ArenaEventData {
     public const uint Hardcore = 2994;
     public const uint Mini = 3518;
     public const uint HeatWave = 3754;
+    public const uint BlackfeatherBoost = 2995;
 
     /// <summary>A wave of bombs or a set of feathers is one event: they are present for well under this long, and the next comes later.</summary>
     public const double WaveSeconds = 100;

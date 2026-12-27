@@ -52,12 +52,17 @@ internal class CrystallineConflictReplayView {
     private readonly List<ReplayMarker> _markers = [];
     //when each heat wave begins, from the timeline's arena events
     private readonly List<float> _heatWaves = [];
+    //when each set of feathers appears: the launch comes after, then the tornadoes
+    private readonly List<float> _winds = [];
+    //a feather someone caught -> who
+    private readonly Dictionary<ReplayMarker, Track> _catches = [];
     //each time a sandpit creature is up
     private readonly List<(ReplayMarkerKind Kind, Vector2 Position, float From, float To)> _creatures = [];
     private readonly bool _hasKits;
     //kits are drawn with the Standard-issue Elixir's icon
     private readonly uint _kitIcon;
     private readonly uint _heatWaveIcon;
+    private readonly uint _windIcon;
     private readonly CrystallineConflictTeamName _leftTeam;
     private readonly CrystallineConflictTeamName _rightTeam;
     private readonly float _matchStart;
@@ -165,6 +170,11 @@ internal class CrystallineConflictReplayView {
                 if(_heatWaves.Count == 0 || circle.Start > _heatWaves[^1] + ArenaEventData.HeatWaveLength + 5f) _heatWaves.Add(circle.Start);
             }
         }
+        foreach(var feather in _markers.Where(x => x.Kind == ReplayMarkerKind.Feather)) {
+            if(_winds.Count == 0 || feather.Start > _winds[^1] + 30f) _winds.Add(feather.Start);
+            FindCatch(feather);
+        }
+        _windIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(ArenaEventData.BlackfeatherBoost)?.Icon ?? 0;
         _heatWaveIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(ArenaEventData.HeatWave)?.Icon ?? 0;
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
@@ -209,6 +219,25 @@ internal class CrystallineConflictReplayView {
                 _mapOffset = new(map.Value.OffsetX, map.Value.OffsetY);
             }
         }
+    }
+
+    /// <summary>
+    /// Who caught a feather: of those the launch gave the boost to, the one who was on it. Someone else
+    /// can stand just as close and miss out. Older recordings do not have where it was.
+    /// </summary>
+    private void FindCatch(ReplayMarker feather) {
+        if(feather.Path == null || feather.End - feather.Start > ArenaEventData.FeatherCaughtSeconds) return;
+        float launch = feather.Start + ArenaEventData.FeatherSeconds;
+        var position = MarkerPositionAt(feather, launch);
+        var players = _timeline.ArenaEvents?.Where(x => x.Kind == ArenaEventKind.Turbulence)
+            .FirstOrDefault(x => Math.Abs((x.Timestamp - _start).TotalSeconds - launch) < 5)?.Players ?? [];
+        float Far(Track track) {
+            int i = ReplayCodec.IndexAt(track.Samples, launch, x => x.Time);
+            if(i < 0 || track.Samples[i].Hp == 0) return float.MaxValue;
+            var (x, z, _) = ReplayRecorder.Interpolate(track.Samples, i, launch);
+            return Vector2.Distance(position, new(x, z));
+        }
+        if(_tracks.Where(x => players.Contains(x.Alias.FullName)).MinBy(Far) is { } nearest && Far(nearest) <= 5f) _catches[feather] = nearest;
     }
 
     private void AddPickup(Kit kit, ReplayPickup pickup) {
@@ -504,7 +533,7 @@ internal class CrystallineConflictReplayView {
         }
 
         DrawGauge(drawList, origin, size);
-        if(_showArena) DrawHeatWave(drawList, origin, size, hovered);
+        if(_showArena) DrawArenaTimer(drawList, origin, size, hovered);
         drawList.PopClipRect();
     }
 
@@ -611,6 +640,8 @@ internal class CrystallineConflictReplayView {
                 }
                 continue;
             }
+            //someone took it, and it only lingers
+            if(ArenaEventData.IsTaken(marker.Kind) && _time > marker.End - ArenaEventData.TakenSeconds) continue;
             if(_time > marker.End + 0.3f) continue;
             var point = toScreen(MarkerPosition(marker));
             switch(marker.Kind) {
@@ -656,7 +687,16 @@ internal class CrystallineConflictReplayView {
                     break;
                 case ReplayMarkerKind.Feather:
                     float launch = marker.Start + ArenaEventData.FeatherSeconds - _time;
-                    Dot(point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : "F", "Black chocobo feather: stand on it at the launch for Blackfeather Boost and no fall damage.");
+                    if(launch > 0) {
+                        var (x0, z0, x1, z1) = ArenaEventData.FeatherLoops.MinBy(x => Vector2.Distance(new((x.X0 + x.X1) / 2f, (x.Z0 + x.Z1) / 2f), new(marker.X, marker.Z)));
+                        drawList.AddRect(toScreen(new(x0, z0)), toScreen(new(x1, z1)), 0x60FFFFFF, 0, ImDrawFlags.None, 1.5f);
+                    }
+                    //older recordings only have where it first was, so just its loop is shown
+                    if(marker.Path == null) break;
+                    if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
+                        Label(point - new Vector2(0, big + 8f), caught.Alias.Name, ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
+                    }
+                    Dot(point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : "F", "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
                     break;
                 case ReplayMarkerKind.Tornado:
                     Dot(point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.");
@@ -808,23 +848,37 @@ internal class CrystallineConflictReplayView {
         Diamond(0.5f + Math.Clamp(crystal, -100f, 100f) / 200f, crystal >= 0 ? Blue : Red, true, 8f * scale);
     }
 
-    /// <summary>The Heat Wave status under the clock while one is going, with the seconds it has left, as the game shows a status.</summary>
-    private void DrawHeatWave(ImDrawListPtr drawList, Vector2 canvasOrigin, Vector2 canvasSize, bool canvasHovered) {
-        int current = _heatWaves.FindIndex(x => _time >= x && _time < x + ArenaEventData.HeatWaveLength);
-        if(current < 0 || _heatWaveIcon == 0) return;
+    /// <summary>Under the clock, as the game shows a status: a heat wave or a turbulence, with the seconds left.</summary>
+    private void DrawArenaTimer(ImDrawListPtr drawList, Vector2 canvasOrigin, Vector2 canvasSize, bool canvasHovered) {
+        uint icon;
+        string left, tip;
+        int heat = _heatWaves.FindIndex(x => _time >= x && _time < x + ArenaEventData.HeatWaveLength);
+        int wind = _winds.FindIndex(x => _time >= x && _time < x + ArenaEventData.FeatherSeconds + ArenaEventData.TornadoSeconds);
+        if(heat >= 0) {
+            icon = _heatWaveIcon;
+            left = $"{MathF.Ceiling(_heatWaves[heat] + ArenaEventData.HeatWaveLength - _time):0}s";
+            tip = "Heat Wave: everyone takes 5,000 every 3s.";
+        } else if(wind >= 0) {
+            icon = _windIcon;
+            float launch = _winds[wind] + ArenaEventData.FeatherSeconds - _time;
+            left = launch > 0 ? $"Launch {MathF.Ceiling(launch):0}s" : $"Tornadoes {MathF.Ceiling(launch + ArenaEventData.TornadoSeconds):0}s";
+            tip = launch > 0 ? "Turbulence: everyone is launched into the air. Be on a feather for Blackfeather Boost and no fall damage." : "Turbulence: the tornadoes hit for 15,000.";
+        } else {
+            return;
+        }
+        if(icon == 0) return;
         float scale = ImGuiHelpers.GlobalScale;
         Vector2 iconSize = new Vector2(27f, 36f) * scale;
         //below the clock and the crystal's track
         Vector2 min = new(canvasOrigin.X + (canvasSize.X - iconSize.X) / 2f, canvasOrigin.Y + 60f * scale);
-        drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_heatWaveIcon), min, min + iconSize);
-        string left = $"{MathF.Ceiling(_heatWaves[current] + ArenaEventData.HeatWaveLength - _time):0}s";
+        drawList.AddImage(_plugin.WindowManager.GetTextureHandle(icon), min, min + iconSize);
         var textSize = ImGui.CalcTextSize(left);
         Vector2 position = min + new Vector2((iconSize.X - textSize.X) / 2f, iconSize.Y + 1f);
         drawList.AddText(position + new Vector2(1), 0xFF000000, left);
         drawList.AddText(position, 0xFFFFFFFF, left);
         var mouse = ImGui.GetIO().MousePos;
         if(canvasHovered && mouse.X >= min.X && mouse.X <= min.X + iconSize.X && mouse.Y >= min.Y && mouse.Y <= position.Y + textSize.Y) {
-            ImGui.SetTooltip("Heat Wave: everyone takes 5,000 every 3s.");
+            ImGui.SetTooltip(tip);
         }
     }
 

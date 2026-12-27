@@ -46,6 +46,8 @@ internal class ReplayRecorder {
     private readonly LimitGaugeReader _limitGaugeReader = new();
     //seconds between kept positions of something that moves
     private const float PathInterval = 1f;
+    //feathers turn sharp corners
+    private const float FeatherPathInterval = 0.4f;
 
     public DateTime Start { get; }
 
@@ -119,7 +121,7 @@ internal class ReplayRecorder {
             }
             live.Marker.End = time;
             var path = live.Marker.Path;
-            if(path != null && time - path[^3] >= PathInterval && (MathF.Abs(path[^2] - x) > 0.1f || MathF.Abs(path[^1] - z) > 0.1f)) {
+            if(path != null && time - path[^3] >= (kind == ReplayMarkerKind.Feather ? FeatherPathInterval : PathInterval) - 0.05f && (MathF.Abs(path[^2] - x) > 0.1f || MathF.Abs(path[^1] - z) > 0.1f)) {
                 path.Add(time);
                 path.Add(x);
                 path.Add(z);

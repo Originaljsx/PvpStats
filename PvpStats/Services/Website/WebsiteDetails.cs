@@ -107,6 +107,9 @@ internal static class WebsiteDetails {
             //a cast has no path, so its action goes there
             marks = (replay.Markers ?? []).Select(x => new[] { (int)x.Kind, Tenths(x.Start), Tenths(x.End), Tenths(x.X), Tenths(x.Z) }
                 .Concat(x.Kind == ReplayMarkerKind.Cast ? [(int)x.Id] : (x.Path ?? []).Select(Tenths)).ToArray()).ToArray(),
+            //who each launch gave the feather boost to
+            caught = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.Turbulence)
+                .Select(x => new[] { Time(x.Timestamp) }.Concat(x.Players.Select(IndexOf).Where(i => i >= 0)).ToArray()).ToArray(),
             heat = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.HeatWave).Select(x => Time(x.Timestamp)).ToArray(),
         };
         using var packed = new MemoryStream();
