@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: Doton and Meisui now show with the defensives.",
+  "Changelog": "* Timeline: click a time to see that moment in the replay.\n* Replay: the white lines around the Cloud Nine feathers are gone.",
   "Tags": [
     "pvp",
     "statistics"
