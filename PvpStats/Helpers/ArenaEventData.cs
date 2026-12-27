@@ -112,6 +112,8 @@ public static class ArenaEventData {
     /// nothing of the wait, only the flip. So only the flip is shown, for this long.
     /// </summary>
     public const float TrickFloorFlipSeconds = 1f;
+    /// <summary>It is purple this long before it flips.</summary>
+    public const float TrickFloorPurpleSeconds = 3f;
     /// <summary>The mats are squares this far from middle to edge, side by side in a cross.</summary>
     public const float TrickFloorHalfSize = 5f;
 

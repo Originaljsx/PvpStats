@@ -606,6 +606,11 @@ internal class CrystallineConflictReplayView {
         }
 
         foreach(var marker in _markers) {
+            if(marker.Kind == ReplayMarkerKind.Flip && _time < marker.Start && _time >= marker.Start - ArenaEventData.TrickFloorPurpleSeconds) {
+                //about to flip
+                Vector2 middle = toScreen(new(marker.X, marker.Z)), corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
+                drawList.AddRectFilled(middle - corner, middle + corner, 0xB0E030A0);
+            }
             if(_time < marker.Start) continue;
             if(marker.Kind == ReplayMarkerKind.Cast) {
                 //what it will hit, and a ring that fills until it lands
@@ -670,7 +675,7 @@ internal class CrystallineConflictReplayView {
                     Vector2 corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
                     drawList.AddRect(point - corner, point + corner, 0x70C8E0E8, 0, ImDrawFlags.None, 1.5f);
                     if(canvasHovered && MathF.Abs(mouse.X - point.X) <= corner.X && MathF.Abs(mouse.Y - point.Y) <= corner.Y) {
-                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It shows red when it flips.");
+                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.");
                     }
                     break;
                 }
