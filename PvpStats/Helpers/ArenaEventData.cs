@@ -142,11 +142,10 @@ public static class ArenaEventData {
 
     /// <summary>
     /// The sandpit creatures. The client has them all match long, hidden and often still in the pit,
-    /// so they are only shown around their casts: up about 2s before, and gone about 4s after.
+    /// so they are only shown around their casts: from about 2s before until the cast lands.
     /// </summary>
     public static bool IsSandpitCreature(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
     public const float CreatureBeforeSeconds = 2f;
-    public const float CreatureAfterSeconds = 4f;
 
     /// <summary>Everyone is launched this long after the feathers appear.</summary>
     public const float FeatherSeconds = 20f;

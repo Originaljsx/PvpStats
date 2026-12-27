@@ -149,7 +149,7 @@ internal class CrystallineConflictReplayView {
                 if(!ArenaEventData.Casts.TryGetValue(marker.Id, out var cast)) continue;
                 if(ArenaEventData.IsSandpitCreature(cast.Caster)) {
                     Vector2 position = new(marker.X, marker.Z);
-                    float from = marker.Start - ArenaEventData.CreatureBeforeSeconds, to = marker.End + ArenaEventData.CreatureAfterSeconds;
+                    float from = marker.Start - ArenaEventData.CreatureBeforeSeconds, to = marker.End;
                     //the antlion casts twice at once
                     int same = _creatures.FindIndex(x => x.Kind == cast.Caster && Vector2.Distance(x.Position, position) < 2f && from <= x.To && to >= x.From);
                     if(same >= 0) {
