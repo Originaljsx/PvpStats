@@ -1509,27 +1509,31 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         ImGui.TableNextColumn();
                         ImGui.TableNextColumn();
 
-                        DrawKeyActionFilter("Defensives", KeyActionKind.Defensive, "Defensive cooldowns: Guardian, the Warden's Paean, Heart of Corundum, Chiten and so on.");
-                        DrawKeyActionFilter("Crowd Control", KeyActionKind.CrowdControl, "Any action that landed a stun, silence, deep freeze, transformation, knockback or draw-in on an enemy.");
-                        DrawKeyActionFilter("Bind and Heavy", KeyActionKind.Hinder, "Any action that landed a bind or heavy on an enemy.");
-                        DrawKeyActionFilter("Guard and Purify", KeyActionKind.Guard, null);
-                        DrawKeyActionFilter("Vulnerabilities", KeyActionKind.Vulnerability, "Any action that landed a debuff raising the damage an enemy takes: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori and so on.");
-                        DrawKeyActionFilter("Medicine Kits", KeyActionKind.MedicineKit, "A medicine kit picked up off the ground.");
-                        ImGui.TableNextColumn();
-                        if(ImGui.Checkbox("Arena Events", ref _arenaEventFilter)) {
-                            RefreshQueue.QueueDataOperation(() => {
-                                ApplyTimelineFilters();
-                            });
+                        if(_hasAdvancedData) {
+                            DrawKeyActionFilter("Defensives", KeyActionKind.Defensive, "Defensive cooldowns: Guardian, the Warden's Paean, Heart of Corundum, Chiten and so on.");
+                            DrawKeyActionFilter("Crowd Control", KeyActionKind.CrowdControl, "Any action that landed a stun, silence, deep freeze, transformation, knockback or draw-in on an enemy.");
+                            DrawKeyActionFilter("Bind and Heavy", KeyActionKind.Hinder, "Any action that landed a bind or heavy on an enemy.");
+                            DrawKeyActionFilter("Guard and Purify", KeyActionKind.Guard, null);
+                            DrawKeyActionFilter("Vulnerabilities", KeyActionKind.Vulnerability, "Any action that landed a debuff raising the damage an enemy takes: Shield Smite, Onslaught, Chain Stratagem, Toxikon, Dokumori and so on.");
+                            DrawKeyActionFilter("Medicine Kits", KeyActionKind.MedicineKit, "A medicine kit picked up off the ground.");
+                            DrawKeyActionFilter("Guard Cracks", KeyActionKind.GuardCrack, "Shield Smite or Chain Stratagem used on an enemy in Guard, which halves what the Guard takes off.");
                         }
-                        ImGuiHelper.HelpMarker("The arena's own events: eruptions on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands.");
-                        ImGui.TableNextColumn();
-                        if(ImGui.Checkbox("Bomb Cores", ref _bombCoreFilter)) {
-                            RefreshQueue.QueueDataOperation(() => {
-                                ApplyTimelineFilters();
-                            });
+                        if(_timeline?.ArenaEvents != null) {
+                            ImGui.TableNextColumn();
+                            if(ImGui.Checkbox("Arena Events", ref _arenaEventFilter)) {
+                                RefreshQueue.QueueDataOperation(() => {
+                                    ApplyTimelineFilters();
+                                });
+                            }
+                            ImGuiHelper.HelpMarker("The arena's own events: eruptions on the Volcanic Heart, turbulence on Cloud Nine, the pneumatic parade on the Clockwork Castletown, and heat waves and sandpit creatures on the Red Sands.");
+                            ImGui.TableNextColumn();
+                            if(ImGui.Checkbox("Bomb Cores", ref _bombCoreFilter)) {
+                                RefreshQueue.QueueDataOperation(() => {
+                                    ApplyTimelineFilters();
+                                });
+                            }
+                            ImGuiHelper.HelpMarker("Each bomb core picked up on the Volcanic Heart, with the Hardcore stacks it brought the player to.");
                         }
-                        ImGuiHelper.HelpMarker("Each bomb core picked up on the Volcanic Heart, with the Hardcore stacks it brought the player to.");
-                        DrawKeyActionFilter("Guard Cracks", KeyActionKind.GuardCrack, "Shield Smite or Chain Stratagem used on an enemy in Guard, which halves what the Guard takes off.");
                     }
                 }
             }
@@ -1703,7 +1707,6 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         ImGui.SameLine();
         DrawPlayer(mEvent.Victim, false, mEvent.VictimSnapshot);
         ImGui.SameLine();
-        ImGui.Text(".");
         DrawKnockoutResources(mEvent);
     }
 
@@ -1963,7 +1966,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
 
         ImGui.SameLine();
         if(mEvent.EffectTime != null) {
-            ImGui.Text($". ");
+            ImGui.Text($" ");
         } else {
             ImGui.Text($"...");
         }
