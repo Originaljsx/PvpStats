@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: shared Red Sands replays now include the healing circles. Only for matches sent from this version on.",
+  "Changelog": "* Cloud Nine replays: feathers move, a countdown shows the launch and the tornadoes, and a caught feather shows who got it. Moving feathers and names need a match recorded on this version.\n* Orbs and gold disappear from the replay when someone takes them.",
   "Tags": [
     "pvp",
     "statistics"
