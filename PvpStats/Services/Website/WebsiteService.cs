@@ -65,7 +65,7 @@ internal sealed class WebsiteService : IDisposable {
             _plugin.Configuration.ShareTimelineCC ??= true;
         }
         Save();
-        if(share) SendNew();
+        SendNew();
     }
 
     /// <summary>Whether the Advanced columns and the 2D replay go along. Turning it on sends them for matches already sent.</summary>
@@ -94,9 +94,22 @@ internal sealed class WebsiteService : IDisposable {
         SendNew();
     }
 
-    /// <summary>Sends what is waiting. Does nothing unless the player shares.</summary>
+    /// <summary>Sends what is waiting. If the player stopped sharing, only makes sure the website knows.</summary>
     internal void SendNew() {
-        if(_plugin.Configuration.ShareMatchesCC == true) Run(Send);
+        if(_plugin.Configuration.ShareMatchesCC == true) {
+            Run(Send);
+        } else if(_plugin.Configuration.WebsiteToken != null && _plugin.Configuration.WebsiteSharing != false) {
+            Run(Load);
+        }
+    }
+
+    /// <summary>Lets the website know when sharing was turned off, or on again.</summary>
+    private async Task TellSharing(WebsiteClient client, string token) {
+        var sharing = _plugin.Configuration.ShareMatchesCC == true;
+        if((_plugin.Configuration.WebsiteSharing ?? true) == sharing) return;
+        await client.SetSharing(token, sharing, _cancel.Token);
+        _plugin.Configuration.WebsiteSharing = sharing;
+        Save();
     }
 
     internal void Refresh() => Run(Load);
@@ -117,6 +130,7 @@ internal sealed class WebsiteService : IDisposable {
         _plugin.Configuration.ShareMatchesCC = false;
         if(_plugin.Configuration.WebsiteToken is { } token) await client.DeleteAccount(token, _cancel.Token);
         _plugin.Configuration.WebsiteToken = null;
+        _plugin.Configuration.WebsiteSharing = null;
         _plugin.Configuration.ShareMatchesFrom = null;
         Link = null;
         Save();
@@ -143,6 +157,7 @@ internal sealed class WebsiteService : IDisposable {
                 if(e.Status == HttpStatusCode.Unauthorized) {
                     //it no longer knows this install, so the next try starts anew
                     _plugin.Configuration.WebsiteToken = null;
+                    _plugin.Configuration.WebsiteSharing = null;
                     Link = null;
                     Save();
                     await Mark(x => x.IsShared, false);
@@ -207,6 +222,7 @@ internal sealed class WebsiteService : IDisposable {
         //whoever has not said yes is not known to the website at all
         if(_plugin.Configuration.ShareMatchesCC != true && _plugin.Configuration.WebsiteToken == null) return;
         var token = await Token(client);
+        await TellSharing(client, token);
         var account = await client.Account(token, _cancel.Token);
         Link = new Uri(_address!, $"/v/{account.Code}").ToString();
         Characters = played.Select(x => (x, account.Characters.Where(y => x.Equals($"{y.Name} {y.World}"))

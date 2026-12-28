@@ -56,6 +56,11 @@ public sealed class WebsiteClient : IDisposable {
     public Task CheckCharacter(string token, string name, string world, CancellationToken cancel) =>
         Send<JsonElement>(HttpMethod.Post, "/api/v1/characters", token, new { name, world }, cancel);
 
+    /// <summary>Tells it whether sharing is on. Changes nothing about what was already sent.</summary>
+    public async Task SetSharing(string token, bool sharing, CancellationToken cancel) {
+        using var response = await Request(HttpMethod.Put, "/api/v1/me", token, new { sharing }, cancel);
+    }
+
     public async Task DeleteAccount(string token, CancellationToken cancel) {
         using var response = await Request(HttpMethod.Delete, "/api/v1/me", token, null, cancel);
     }

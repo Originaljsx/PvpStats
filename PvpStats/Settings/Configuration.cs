@@ -39,6 +39,8 @@ public class Configuration : IPluginConfiguration {
     public bool? ShareTimelineCC { get; set; }
     //what the website knows this install by. whoever has it can send and delete matches in the player's name
     public string? WebsiteToken { get; set; }
+    //what the website was last told about ShareMatchesCC. null is on, as it takes that from anyone who connects
+    public bool? WebsiteSharing { get; set; }
     //only set by hand, to test against another website
     public string? WebsiteAddress { get; set; }
 
