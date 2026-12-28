@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Turning off match sharing now also lets the website know it is off.",
+  "Changelog": "* Shared matches now include the plugin version that recorded them, so the website keeps the timeline and replay from the newest one.",
   "Tags": [
     "pvp",
     "statistics"
