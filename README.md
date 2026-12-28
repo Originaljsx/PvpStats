@@ -1,5 +1,5 @@
 # PvP Tracker Plus
-<img src="https://raw.githubusercontent.com/wrath16/PvpStats/master/images/icon.png" width="128" height="128">
+<img src="https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png" width="128" height="128">
 
 An unofficial fork of [PvP Tracker (PvpStats)](https://github.com/wrath16/PvpStats) by SaMo, a Final Fantasy XIV Dalamud plugin for recording PvP match history. It adds a few things for Crystalline Conflict while they wait to be merged into the official plugin. Everything the official plugin does is still here.
 
