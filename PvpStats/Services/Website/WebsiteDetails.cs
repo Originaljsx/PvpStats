@@ -104,9 +104,13 @@ internal static class WebsiteDetails {
                 .Select(x => new[] { Time(x.Timestamp), IndexOf(x.Victim is { } victim ? victim.FullName : null), IndexOf(x.CreditedKiller is { } killer ? killer.FullName : null) }).Where(x => x[1] >= 0).ToArray(),
             kits = replay.Pickups?.OrderBy(x => x.Time).Select(x => new[] { Tenths(x.Time), IndexOf(x.Player), Tenths(x.X), Tenths(x.Z) })
                 .Where(x => x[1] >= 0).ToArray(),
-            //a cast has no path, so its action goes there
+            //a cast has no path, so its action goes there, and for a limit break's circle who used it as well
             marks = (replay.Markers ?? []).Select(x => new[] { (int)x.Kind, Tenths(x.Start), Tenths(x.End), Tenths(x.X), Tenths(x.Z) }
-                .Concat(x.Kind == ReplayMarkerKind.Cast ? [(int)x.Id] : (x.Path ?? []).Select(Tenths)).ToArray()).ToArray(),
+                .Concat(x.Kind switch {
+                    ReplayMarkerKind.Cast => [(int)x.Id],
+                    ReplayMarkerKind.LimitCircle => [(int)x.Id, IndexOf(x.Player)],
+                    _ => (x.Path ?? []).Select(Tenths),
+                }).ToArray()).ToArray(),
             //who each launch gave the feather boost to
             caught = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.Turbulence)
                 .Select(x => new[] { Time(x.Timestamp) }.Concat(x.Players.Select(IndexOf).Where(i => i >= 0)).ToArray()).ToArray(),
