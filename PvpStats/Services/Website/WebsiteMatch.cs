@@ -39,6 +39,8 @@ internal static class WebsiteMatch {
             matchType = "Ranked",
             dataCenter = match.DataCenter,
             gameVersion = match.GameVersion,
+            //the website keeps the details recorded by the newest version
+            pluginVersion = match.PluginVersion,
             endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
             durationS = Seconds(post.MatchDuration),
             winner = TeamName(post.MatchWinner) ?? TeamName(match.MatchWinner),
