@@ -430,10 +430,10 @@ internal class CrystallineConflictMatchManager : IDisposable {
                         {actorAlias, new(actor as IBattleChara) }
                     }
                 };
-                if(!isPet && LimitCircleData.Circles.ContainsKey(actionId) && _replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true)) {
-                    //the sage puts it anywhere, the pictomancer at their own feet
-                    bool placed = actionId != (uint)LimitBreak.AdventOfChocobastion && targetPos != null;
-                    var position = placed ? *targetPos : actor.Position;
+                //the first packet is only the animation: the circle is there from the second, about 1s later for the sage and 2s for the pictomancer
+                if(!isPet && effectHeader->AnimationVariation != 0 && LimitCircleData.Circles.ContainsKey(actionId) && _replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true)) {
+                    //the pictomancer's has a position too: they can have moved on since they used it
+                    var position = targetPos != null ? *targetPos : actor.Position;
                     recorder.AddLimitCircle(actorAlias, actionId, (float)(now - recorder.Start).TotalSeconds, position.X, position.Z);
                     Plugin.Log2.Debug($"limit break circle: {spell.Name} {actionId} at {position} caster: {actor.Position} variation: {effectHeader->AnimationVariation}");
                 }

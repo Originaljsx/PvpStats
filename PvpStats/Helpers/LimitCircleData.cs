@@ -10,8 +10,11 @@ namespace PvpStats.Helpers;
 public static class LimitCircleData {
     public readonly record struct Circle(string Name, float Radius, uint Status, string Tip);
 
-    /// <summary>Both last this long. Moving Mesotes does not start it over.</summary>
-    public const float Seconds = 15f;
+    /// <summary>
+    /// Both last at most this long from when they take effect, read from combat logs of December 2026.
+    /// Moving Mesotes does not start it over.
+    /// </summary>
+    public const float Seconds = 15.1f;
 
     private static readonly Circle Mesotes = new("Mesotes", 5f, 3118, "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.");
 
