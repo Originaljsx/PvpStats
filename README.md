@@ -4,10 +4,11 @@
 An unofficial fork of [PvP Tracker (PvpStats)](https://github.com/wrath16/PvpStats) by SaMo, a Final Fantasy XIV Dalamud plugin for recording PvP match history. It adds a few things for Crystalline Conflict while they wait to be merged into the official plugin. Everything the official plugin does is still here.
 
 ## What it adds
-* **Match replay**: a top-down replay of every Crystalline Conflict match, with players, HP, MP, shields and limit gauges, the crystal and its progress gauge, a roster, and knockout marks on the time bar.
+* **Match replay**: a top-down replay of every Crystalline Conflict match, with players, HP, MP, shields and limit gauges, the crystal and its progress gauge, a roster, and knockout marks on the time bar. It also shows medicine kits, arena events, and the circles of Mesotes, Advent of Chocobastion and Summon Seraph.
 * **Total Shielding and Effective Shielding** on the scoreboard, credited to whoever cast the barrier.
 * **Damage Mitigated** on the scoreboard: the damage a player's reductions prevented (Guard, Chiten, Phalanx, Horrid Roar and so on).
-* **Defensive cooldowns and crowd control on the timeline**, next to limit breaks and knockouts.
+* **Effective HP Restored and Healing Reduced** on the scoreboard: healing without the overheal, and how much enemy healing a player's debuffs cut.
+* **Defensive cooldowns and crowd control on the timeline**, next to limit breaks and knockouts. Medicine kits and arena events are listed too.
 * **MP and Guard on knockouts**: how much MP a player had left when they went down, and whether their Guard was available.
 
 ![Scoreboard](https://github.com/user-attachments/assets/94b5af01-56a3-4499-a0ac-bde6d1dba64d)
@@ -38,8 +39,8 @@ New versions show up in `/xlplugins` under **Installed Plugins** like any other 
 * `/pvpplus` opens the launcher window, and `/pvpplusconfig` the settings.
 
 In a Crystalline Conflict match's details:
-* **Scoreboard**: the shielding and mitigation columns. Hover a number for the breakdown; right-click the header to hide columns.
-* **Timeline**: click **Filters** to choose what is listed, including crowd control, Bind and Heavy, and Guard and Purify. The **MP and Guard** checkbox hides the extra text on knockouts.
+* **Scoreboard**: the shielding and mitigation columns. Tick **Advanced** to show them. Hover a number for the breakdown; right-click the header to hide columns.
+* **Timeline**: click **Filters** to choose what is listed, including crowd control, Bind and Heavy, and Guard and Purify. The **MP and Guard** checkbox hides the extra text on knockouts. Click a time to open the replay at that moment.
 * **Replay**: scroll to zoom, drag to move the map, click a player to select them.
 
 ## Website
@@ -49,7 +50,7 @@ In a Crystalline Conflict match's details:
 2. Paste your link into your character's Lodestone profile and save it.
 3. Press **Check**. Your ranked matches from this season upload, and new ones upload after each match. You can remove the link once you're verified.
 
-Uploads include advanced stats and the 2D replay. To upload only the default scoreboard, untick **Include advanced stats and 2D replays**.
+Uploads include advanced stats and the 2D replay. To upload only the default scoreboard, untick **Include advanced stats and 2D replays**. To upload the timeline, graphs and actions as well, tick **Include timeline, graphs and actions**.
 
 All ten players' character names are public. Credit only shows for verified characters. **Delete my data** removes your uploads.
 
