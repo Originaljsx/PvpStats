@@ -4,7 +4,7 @@
 An unofficial fork of [PvP Tracker (PvpStats)](https://github.com/wrath16/PvpStats) by SaMo, a Final Fantasy XIV Dalamud plugin for recording PvP match history. It adds a few things for Crystalline Conflict while they wait to be merged into the official plugin. Everything the official plugin does is still here.
 
 ## What it adds
-* **Match replay**: a top-down replay of every Crystalline Conflict match, with players, HP, MP, shields and limit gauges, the crystal and its progress gauge, a roster, and knockout marks on the time bar. It also shows medicine kits, arena events, and the circles of Mesotes, Advent of Chocobastion and Summon Seraph.
+* **Match replay**: a top-down replay of every Crystalline Conflict match, with players, HP, MP, shields and limit gauges, the crystal and its progress gauge, a roster, and knockout marks on the time bar. It also shows medicine kits, arena events, and the circles of Mesotes, Advent of Chocobastion, Summon Seraph and Bishop Autoturret.
 * **Total Shielding and Effective Shielding** on the scoreboard, credited to whoever cast the barrier.
 * **Damage Mitigated** on the scoreboard: the damage a player's reductions prevented (Guard, Chiten, Phalanx, Horrid Roar and so on).
 * **Effective HP Restored and Healing Reduced** on the scoreboard: healing without the overheal, and how much enemy healing a player's debuffs cut.
