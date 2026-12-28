@@ -717,13 +717,13 @@ internal class ConfigWindow : Window {
             if(ImGui.Checkbox("Include advanced stats and 2D replays", ref details)) {
                 website.SetDetails(details);
             }
-            ImGuiHelper.HelpMarker("Without these, matches only show the default scoreboard. Turning this on uploads this season's matches again to add them.");
+            ImGuiHelper.HelpMarker("Without these, matches only show the default scoreboard. Turning this on uploads your matches again to add them.");
             if(details) {
                 bool timeline = _plugin.Configuration.ShareTimelineCC ?? false;
                 if(ImGui.Checkbox("Include timeline, graphs and actions", ref timeline)) {
                     website.SetTimeline(timeline);
                 }
-                ImGuiHelper.HelpMarker("The same as those tabs in the match details. Turning this on uploads this season's matches again to add them.");
+                ImGuiHelper.HelpMarker("The same as those tabs in the match details. Turning this on uploads your matches again to add them.");
             }
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "2. Put this link in your Lodestone profile");
@@ -752,7 +752,7 @@ internal class ConfigWindow : Window {
 
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
-            ImGui.TextWrapped("Save your profile, then press Check. Your ranked matches from this season will upload and your credit will show on the website. " +
+            ImGui.TextWrapped("Save your profile, then press Check. Your ranked matches from Season 21 on will upload and your credit will show on the website. " +
                 "Your characters aren't linked to each other publicly.");
             foreach(var (alias, page) in website.Characters) {
                 using var id = ImRaii.PushId(alias.FullName);
@@ -775,7 +775,7 @@ internal class ConfigWindow : Window {
                 }
             }
             if(website.Unsent > 0) {
-                ImGui.Text($"{website.Unsent} {(website.Unsent == 1 ? "match" : "matches")} from this season not uploaded.");
+                ImGui.Text($"{website.Unsent} {(website.Unsent == 1 ? "match" : "matches")} not uploaded.");
                 ImGui.SameLine();
                 using(ImRaii.Disabled(busy)) {
                     if(ImGui.Button("Upload now")) {

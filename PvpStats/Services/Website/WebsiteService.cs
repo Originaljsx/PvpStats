@@ -18,6 +18,8 @@ namespace PvpStats.Services.Website;
 internal sealed class WebsiteService : IDisposable {
     /// <summary>Where the website is. While this is empty nothing about sharing is shown.</summary>
     private const string DefaultAddress = "https://ccstats.vercel.app";
+    /// <summary>The first ranked season the website has.</summary>
+    private const string FirstSeason = "21";
 
     private readonly Plugin _plugin;
     private readonly WebsiteClient? _client;
@@ -33,7 +35,7 @@ internal sealed class WebsiteService : IDisposable {
     internal string Status { get; private set; } = "";
     /// <summary>Matches that could be sent and were not.</summary>
     internal int Unsent { get; private set; }
-    /// <summary>Everyone ranked matches were played on this season, with their page on the website once they are verified.</summary>
+    /// <summary>Everyone the ranked matches it takes were played on, with their page on the website once they are verified.</summary>
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
     /// <summary>What goes in a character's Lodestone profile. Null until the website has given it.</summary>
     internal string? Link { get; private set; }
@@ -114,7 +116,7 @@ internal sealed class WebsiteService : IDisposable {
 
     internal void Refresh() => Run(Load);
 
-    /// <summary>Verifies a character and, once it is, sends what was played this season before that.</summary>
+    /// <summary>Verifies a character and, once it is, sends what was played before that.</summary>
     internal void Check(PlayerAlias alias) => Run(async client => {
         Status = $"Checking {alias.Name}...";
         await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
@@ -239,11 +241,11 @@ internal sealed class WebsiteService : IDisposable {
         return token;
     }
 
-    /// <summary>What the website takes: ranked matches of the season going on now, by the same dates as the season filter.</summary>
+    /// <summary>What the website takes: ranked matches from its first season on, by the same dates as the season filter.</summary>
     private Task<List<CrystallineConflictMatch>> Matches() {
-        var season = GamePeriod.Season.Last(x => x.StartDate.ToUniversalTime() <= DateTime.UtcNow).StartDate.ToUniversalTime();
+        var first = GamePeriod.Season.First(x => x.Name == FirstSeason).StartDate.ToUniversalTime();
         return _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches
-            .Where(x => WebsiteMatch.IsShareable(x) && x.MatchEndTime!.Value.ToUniversalTime() >= season).ToList());
+            .Where(x => WebsiteMatch.IsShareable(x) && x.MatchEndTime!.Value.ToUniversalTime() >= first).ToList());
     }
 
     private Task<List<object>> Contents(CrystallineConflictMatch[] matches) =>
