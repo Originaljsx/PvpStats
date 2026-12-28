@@ -25,6 +25,18 @@ public class ReplayRecording {
     public List<ReplayPickup>? Pickups { get; set; }
     /// <summary>Null for matches recorded before these were kept.</summary>
     public List<ReplayMarker>? Markers { get; set; }
+    /// <summary>Every Guard, in order. Null for matches recorded before these were kept.</summary>
+    public List<ReplayGuard>? Guards { get; set; }
+}
+
+/// <summary>A player in Guard. Times are seconds since <see cref="ReplayRecording.Start"/>.</summary>
+public class ReplayGuard {
+    /// <summary>Player alias.</summary>
+    public string Player { get; set; } = "";
+    public float Start { get; set; }
+    /// <summary>When Shield Smite or Chain Stratagem halved it, if one did.</summary>
+    public float? Cracked { get; set; }
+    public float End { get; set; }
 }
 
 /// <summary>Something an arena event put on the map: a bomb, an orb, a tornado, a creature, or one of them casting.</summary>

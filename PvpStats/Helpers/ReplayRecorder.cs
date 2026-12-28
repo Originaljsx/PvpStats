@@ -45,6 +45,9 @@ internal class ReplayRecorder {
     private readonly Dictionary<ulong, ReplayMarker> _casts = [];
     //player alias -> their circle on the ground, and whether its status has been seen on them yet
     private readonly Dictionary<string, (ReplayMarker Marker, bool Seen)> _circles = [];
+    private readonly List<ReplayGuard> _guards = [];
+    //player alias -> the Guard they are in
+    private readonly Dictionary<string, ReplayGuard> _guarding = [];
     private readonly LimitGaugeTrack _limitGauge = new();
     private readonly LimitGaugeReader _limitGaugeReader = new();
     //seconds between kept positions of something that moves
@@ -189,6 +192,23 @@ internal class ReplayRecorder {
         }
     }
 
+    /// <summary>Whether a player is in Guard this sample, whole or halved.</summary>
+    public void SeeGuard(string alias, float time, bool whole, bool halved) {
+        lock(_lock) {
+            if(!whole && !halved) {
+                _guarding.Remove(alias);
+                return;
+            }
+            if(!_guarding.TryGetValue(alias, out var guard)) {
+                guard = new() { Player = alias, Start = time };
+                _guarding[alias] = guard;
+                _guards.Add(guard);
+            }
+            if(halved) guard.Cracked ??= time;
+            guard.End = time;
+        }
+    }
+
     /// <summary>Forget whatever was not seen this sample: it has left the field, and its id may be used again.</summary>
     public void EndSample(float time) {
         lock(_lock) {
@@ -214,6 +234,7 @@ internal class ReplayRecorder {
             recording.Markers = [.. _markers.Select(x => new ReplayMarker {
                 Kind = x.Kind, Id = x.Id, Start = x.Start, End = x.End, X = x.X, Z = x.Z, Path = x.Path == null ? null : [.. x.Path], Player = x.Player,
             })];
+            recording.Guards = [.. _guards.Select(x => new ReplayGuard { Player = x.Player, Start = x.Start, Cracked = x.Cracked, End = x.End })];
             return recording;
         }
     }

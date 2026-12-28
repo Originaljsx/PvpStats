@@ -1639,6 +1639,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 if(pc.EntityId == _plugin.ObjectTable.LocalPlayer?.EntityId) localAlias = alias;
                 recorder.AddPlayer(alias, pc.MaxHp, new(time, pc.Position.X, pc.Position.Z, pc.Rotation, pc.CurrentHp, pc.CurrentMp, pc.ShieldPercentage));
                 recorder.SeeStatuses(alias, time, pc.StatusList.Select(x => x.StatusId));
+                recorder.SeeGuard(alias, time, pc.StatusList.Any(x => x.StatusId == MitigationData.Guard), pc.StatusList.Any(x => x.StatusId == MitigationData.GuardHalved));
             } else if(obj is IBattleNpc npc && npc.NameId == TacticalCrystalNameId) {
                 recorder.AddCrystal(new(time, npc.Position.X, npc.Position.Z));
             } else if(obj is IBattleNpc arenaNpc && ArenaEventData.MarkerNpcs.TryGetValue(arenaNpc.NameId, out var npcKind)) {
