@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: click a time to see that moment in the replay.\n* Replay: the white lines around the Cloud Nine feathers are gone.",
+  "Changelog": "* Timeline: Fan Dance now shows the Dance Partner it protects, not the enemies it hits.",
   "Tags": [
     "pvp",
     "statistics"
