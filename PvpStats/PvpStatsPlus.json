@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Records when each Guard ends, so replays on ccstats show it for exactly as long as it lasted.",
+  "Changelog": "* If you share matches with ccstats, your ranked matches from Season 21 are now uploaded too.",
   "Tags": [
     "pvp",
     "statistics"
