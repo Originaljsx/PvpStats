@@ -64,4 +64,4 @@ All ten players' character names are public. Credit only shows for verified char
 Remove it in `/xlplugins`. Your official PvP Tracker data is untouched. To remove the custom repository as well, delete its line in `/xlsettings` > Experimental.
 
 ## Credits
-All of the original plugin is by SaMo ([wrath16/PvpStats](https://github.com/wrath16/PvpStats), MIT licence). The additions here are open as pull requests there.
+All of the original plugin is by SaMo ([wrath16/PvpStats](https://github.com/wrath16/PvpStats), MIT licence).
