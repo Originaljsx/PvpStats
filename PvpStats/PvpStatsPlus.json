@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replays show the circle of the scholar's Summon Seraph, in matches recorded from this version on.",
+  "Changelog": "* Replays show the circle of the machinist's Bishop Autoturret, in matches recorded from this version on.",
   "Tags": [
     "pvp",
     "statistics"
