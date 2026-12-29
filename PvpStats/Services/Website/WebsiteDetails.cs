@@ -98,11 +98,12 @@ internal static class WebsiteDetails {
                 .Select(x => new[] { Time(x.Timestamp), IndexOf(x.Victim is { } victim ? victim.FullName : null), IndexOf(x.CreditedKiller is { } killer ? killer.FullName : null) }).Where(x => x[1] >= 0).ToArray(),
             kits = replay.Pickups?.OrderBy(x => x.Time).Select(x => new[] { Tenths(x.Time), IndexOf(x.Player), Tenths(x.X), Tenths(x.Z) })
                 .Where(x => x[1] >= 0).ToArray(),
-            //casts have no path, so that slot holds the action and, for ground circles, the caster
+            //casts have no path, so that slot holds the action and, for ground circles, the caster. for gold it's who took it, if known
             marks = (replay.Markers ?? []).Select(x => new[] { (int)x.Kind, Tenths(x.Start), Tenths(x.End), Tenths(x.X), Tenths(x.Z) }
                 .Concat(x.Kind switch {
                     ReplayMarkerKind.Cast => [(int)x.Id],
                     ReplayMarkerKind.LimitCircle => [(int)x.Id, IndexOf(x.Player)],
+                    ReplayMarkerKind.Gold => IndexOf(x.Player) is >= 0 and var taker ? [taker] : [],
                     _ => (x.Path ?? []).Select(Tenths),
                 }).ToArray()).ToArray(),
             //player, start, halved (or -1), end

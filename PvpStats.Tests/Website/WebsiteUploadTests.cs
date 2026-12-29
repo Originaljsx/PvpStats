@@ -86,6 +86,8 @@ public class WebsiteUploadTests {
                     new() { Kind = ReplayMarkerKind.Tornado, Start = 1, End = 3, X = 1, Z = 2, Path = [1, 1, 2, 3, 4, 5] },
                     new() { Kind = ReplayMarkerKind.Cast, Id = 32365, Start = 1, End = 3, X = 1, Z = 2 },
                     new() { Kind = ReplayMarkerKind.LimitCircle, Id = 29266, Start = 1, End = 3, X = 1, Z = 2, Player = enemy },
+                    new() { Kind = ReplayMarkerKind.Gold, Start = 1, End = 3, X = 1, Z = 2, Player = enemy },
+                    new() { Kind = ReplayMarkerKind.Gold, Start = 1, End = 3, X = 1, Z = 2 },
                 ],
                 Guards = [new() { Player = me, Start = 20, Cracked = 21, End = 23 }, new() { Player = enemy, Start = 30, End = 34 }],
                 Elixirs = [new() { Player = me, Start = 40, End = 44 }],
@@ -245,7 +247,7 @@ public class WebsiteUploadTests {
         Same("""{"t":[200,200],"v":[0,250]}""", replay.GetProperty("astra"));
         Same("[[400,1,-1],[702,5,0]]", replay.GetProperty("kills"));
         Same("[[450,0,140,-170]]", replay.GetProperty("kits"));
-        Same("[[3,10,30,10,20,10,10,20,30,40,50],[11,10,30,10,20,32365],[15,10,30,10,20,29266,5]]", replay.GetProperty("marks"));
+        Same("[[3,10,30,10,20,10,10,20,30,40,50],[11,10,30,10,20,32365],[15,10,30,10,20,29266,5],[7,10,30,10,20,5],[7,10,30,10,20]]", replay.GetProperty("marks"));
         Same("[[0,200,210,230],[5,300,-1,340]]", replay.GetProperty("guards"));
         Same("[[0,400,440]]", replay.GetProperty("elixirs"));
         Same("[[1100,5]]", replay.GetProperty("caught"));
