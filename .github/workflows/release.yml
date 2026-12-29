@@ -1,6 +1,6 @@
 name: Build and release
 
-# Builds every push to dev and claude/** branches.
+# Tests and builds every push to dev and claude/** branches. Nothing is released if a test fails.
 # On dev, a version in PvpStats.csproj that has no release yet is published as a pre-release.
 # After that, repo.json is updated and pushed, which is what offers the update to players.
 # To release: change the version in PvpStats/PvpStats.csproj and the changelog in PvpStats/PvpStatsPlus.json.
@@ -55,6 +55,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test PvpStats.Tests/PvpStats.Tests.csproj -c Release
 
       - name: Get Dalamud
         run: |
