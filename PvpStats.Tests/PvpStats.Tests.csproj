@@ -19,7 +19,7 @@
 	<ItemGroup>
 		<Compile Include="..\PvpStats\Types\**\*.cs" Exclude="..\PvpStats\Types\ClientStruct\**" LinkBase="Plugin\Types" />
 		<Compile Include="..\PvpStats\Utility\Interface\*.cs" LinkBase="Plugin\Utility" />
-		<Compile Include="..\PvpStats\Helpers\*Data.cs;..\PvpStats\Helpers\CombatHelper.cs;..\PvpStats\Helpers\MatchHelper.cs;..\PvpStats\Helpers\PlayerJobHelper.cs;..\PvpStats\Helpers\ReplayCodec.cs;..\PvpStats\Helpers\LimitGaugeTrack.cs" LinkBase="Plugin\Helpers" />
+		<Compile Include="..\PvpStats\Helpers\*Data.cs;..\PvpStats\Helpers\CombatHelper.cs;..\PvpStats\Helpers\MatchHelper.cs;..\PvpStats\Helpers\PlayerJobHelper.cs;..\PvpStats\Helpers\ReplayCodec.cs;..\PvpStats\Helpers\LimitGaugeTrack.cs;..\PvpStats\Helpers\ReplayStatusTracker.cs" LinkBase="Plugin\Helpers" />
 		<Compile Include="..\PvpStats\Managers\Game\Shield*.cs" LinkBase="Plugin\Managers" />
 		<Compile Include="..\PvpStats\Services\Website\*.cs" Exclude="..\PvpStats\Services\Website\WebsiteService.cs" LinkBase="Plugin\Website" />
 	</ItemGroup>
