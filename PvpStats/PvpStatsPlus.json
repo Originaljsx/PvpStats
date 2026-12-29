@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: circles for Doton and Salted Earth.\n* Replay: limit gauges are read from the game's own data when it checks out.\n* Settings > Performance: option to delete old replays. Off by default.",
+  "Changelog": "* Replay: icons with the seconds left for Guard, Chiten, the Warden's Paean, Warden's Grace, Resilience, the paladin's and dark knight's invulnerability, and crowd control. Older matches only have Guard.\n* Fixed kill participation for a team without kills or assists, and action totals that left out statuses.",
   "Tags": [
     "pvp",
     "statistics"

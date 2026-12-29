@@ -19,6 +19,8 @@ public class ReplayRecording {
     public List<ReplayMarker>? Markers { get; set; }
     //null for older matches
     public List<ReplayGuard>? Guards { get; set; }
+    //buffs and crowd control, see ReplayStatusData. null for older matches
+    public List<ReplayStatus>? Statuses { get; set; }
     //includes interrupted casts. null for older matches
     public List<ReplayElixir>? Elixirs { get; set; }
 }
@@ -37,6 +39,17 @@ public class ReplayGuard {
     //halved by Shield Smite or Chain Stratagem
     public float? Cracked { get; set; }
     public float End { get; set; }
+}
+
+//times are in seconds since ReplayRecording.Start
+public class ReplayStatus {
+    public string Player { get; set; } = "";
+    public uint Id { get; set; }
+    //first and last seen
+    public float Start { get; set; }
+    public float End { get; set; }
+    //when it runs out if nothing removes it
+    public float Until { get; set; }
 }
 
 //anything arena events put on the map, and ground circles
