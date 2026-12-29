@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Timeline: new Amplifications filter for Expedient, Embolden, Saber Dance, Dance of the Dawn and Star Prism, with the allies who got them. Older matches only have Expedient.\n* Timeline: Bomb Cores are now part of Arena Events.",
+  "Changelog": "* Replay: circles for Doton and Salted Earth.\n* Replay: limit gauges are read from the game's own data when it checks out.\n* Replay: trick floors show when they are stepped on and set off.\n* Settings > Performance: option to delete old replays. Off by default.",
   "Tags": [
     "pvp",
     "statistics"
