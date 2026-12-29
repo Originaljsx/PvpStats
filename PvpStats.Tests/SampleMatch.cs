@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace PvpStats.Tests;
 
-/// <summary>A finished ranked match between made-up players: 0 to 4 are Astra and won, 5 to 9 are Umbra. You are 0.</summary>
+//ranked match, players 0-4 are Astra (won), 5-9 Umbra. local player is 0
 internal static class SampleMatch {
     public static readonly DateTime Start = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
     public static readonly DateTime End = Start.AddSeconds(240);

@@ -16,7 +16,7 @@ using Xunit;
 
 namespace PvpStats.Tests.Website;
 
-/// <summary>What is sent to the website, read back from the JSON that goes over the wire.</summary>
+//checks the upload payload after a round trip through JSON
 public class WebsiteUploadTests {
     private const uint ToxikonStatus = 3113, Galvanize = 3087, Guard = 3054, SkyShatter = 29498, SkyShatter2 = 29499, Cure = 29224;
 
@@ -39,7 +39,7 @@ public class WebsiteUploadTests {
         return stream.ToArray();
     }
 
-    //recording begins 10 seconds before the gates open
+    //recording starts 10s before the gates open
     internal static CrystallineConflictMatchTimeline Timeline() {
         string me = SampleMatch.Name(0), healer = SampleMatch.Name(1), enemy = SampleMatch.Name(5);
         return new() {
@@ -188,7 +188,7 @@ public class WebsiteUploadTests {
     [Fact]
     public void Never_lists_more_than_five_a_team() {
         var match = SampleMatch.Create();
-        //someone was replaced, so six were seen
+        //replacement joined, so 6 players on one team
         match.Teams[CrystallineConflictTeamName.Umbra].Players.Add(new(new("Came Later", "Siren"), Job.SAM));
         Same("[]", Send(match).GetProperty("left"));
     }
@@ -199,7 +199,7 @@ public class WebsiteUploadTests {
         Same("""
             {"shield":{"given":10500,"effective":6001,"absorbed":0,"blocked":12,"statuses":{"3087":[10500,6001,1]}},"mitigation":{"total":0,"statuses":{}},"amplification":{"total":0,"statuses":{}},"healing":{"healed":24000,"sources":{"29224":24000},"effective":{"29224":20000},"reduced":{"3090":1500}}}
             """.Trim(), players[1].GetProperty("advanced"));
-        //what rounds to nothing is left out
+        //values that round to 0 are dropped
         Same("""{"total":5000,"statuses":{"3054":5000}}""", players[0].GetProperty("advanced").GetProperty("mitigation"));
         Same("""{"total":800,"statuses":{"3113":800}}""", players[0].GetProperty("advanced").GetProperty("amplification"));
     }
@@ -229,14 +229,14 @@ public class WebsiteUploadTests {
         var replay = Unpack(Send(SampleMatch.Create(), Timeline()).GetProperty("replay"));
         Same("100", replay.GetProperty("start"));
         Same("2500", replay.GetProperty("end"));
-        //only who was in the match; the sample at 0.1s is too close to the one before
+        //players not in the match are dropped. so is the 0.1s sample, too close to the previous one
         var me = Assert.Single(replay.GetProperty("players").EnumerateArray());
         Same("0", me.GetProperty("p"));
         Same("60000", me.GetProperty("hp"));
         Same("[0,5,1,4]", me.GetProperty("t"));
         Same("[0,10,0,0]", me.GetProperty("x"));
         Same("[0,-20,0,0]", me.GetProperty("z"));
-        //alive with next to nothing is not the same as dead
+        //1 HP must not round down to dead
         Same("[600,-599,-1,0]", me.GetProperty("h"));
         Same("[0,20]", me.GetProperty("lt"));
         Same("[5,4]", me.GetProperty("lv"));
@@ -260,13 +260,13 @@ public class WebsiteUploadTests {
         Same("""{"t":[4000],"v":[500]}""", timeline.GetProperty("umbraMid"));
         Same("[9000]", timeline.GetProperty("special"));
 
-        //in order, without who was not in the match
+        //sorted, and without players who aren't in the match
         var kills = timeline.GetProperty("kills");
         Assert.Equal(2, kills.GetArrayLength());
         Same("""{"t":3000,"v":1,"k":-1,"npc":11351,"mp":null,"guard":null,"vs":null,"ks":null}""", kills[0]);
         Same("""{"t":6025,"v":5,"k":0,"npc":null,"mp":2500,"guard":1000,"vs":[60000,0,10000,5000,12,[[3054,0]]],"ks":[60000,30000,10000,5000,12,[[3054,0]]]}""", kills[1]);
 
-        //both hits of Sky Shatter are one use
+        //both Sky Shatter hits count as one use
         var limit = Assert.Single(timeline.GetProperty("limits").EnumerateArray());
         Same("""{"t":5000,"hit":5100,"a":2,"id":29498,"on":-1,"all":[5,6],"cs":null,"es":{"5":[60000,9000,10000,5000,12,[[3054,0]]]}}""", limit);
 

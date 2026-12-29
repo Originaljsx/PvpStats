@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace PvpStats.Windows;
 
-/// <summary>Asks once whether to share ranked matches. Closing it without an answer asks again next time.</summary>
+//asks once whether to share ranked matches. closing it without answering asks again next time
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
         "Uploads the scoreboard, advanced stats, 2D replay, timeline, graphs, actions and your rank for ranked Crystalline Conflict matches from Season 12 on.\n\n" +
@@ -45,7 +45,7 @@ internal class ShareWindow : Window {
         if(ImGui.Button("Don't share", size)) Answer(false);
     }
 
-    //for players who agreed to share before replays were part of it
+    //for players who opted in before replays were included
     private void DrawDetailsQuestion() {
         ImGui.TextWrapped("ccstats.vercel.app now supports advanced stats, 2D replays, timelines, graphs and actions. They show where all ten players moved and what they used.");
         ImGui.Spacing();
@@ -60,7 +60,7 @@ internal class ShareWindow : Window {
         if(ImGui.Button("Scoreboard only", size)) AnswerDetails(false);
     }
 
-    //for players who already share replays from before the timeline was part of it
+    //for players who opted in before the timeline was included
     private void DrawTimelineQuestion() {
         ImGui.TextWrapped("ccstats.vercel.app now supports the Timeline, Graphs and Actions tabs. They show what all ten players used, and when.");
         ImGui.Spacing();

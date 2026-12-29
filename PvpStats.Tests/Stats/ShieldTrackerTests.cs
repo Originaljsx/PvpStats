@@ -7,8 +7,7 @@ using Xunit;
 
 namespace PvpStats.Tests.Stats;
 
-//The shield bar is a whole percentage that the tracker takes as half a percent more, so with
-//100,000 max HP a bar of 10 is a shield of 10,500.
+//the tracker adds 0.5 to the shield percentage, so 10% of 100,000 max HP reads as 10,500
 public class ShieldTrackerTests {
     private const uint Target = 1, Giver = 2, OtherGiver = 3;
     private const uint Galvanize = 3087, BlackestNight = 1308, TemperaCoat = 4114, TemperaGrassa = 4115, Haima = 3110, Haimatinon = 3111;
@@ -89,7 +88,7 @@ public class ShieldTrackerTests {
         Assert.Equal(5_000, Absorbed(BlackestNight, OtherGiver), 3);
         Assert.Equal(0, Absorbed(Galvanize), 3);
 
-        //more than is left of the first one: the rest comes off the other
+        //more than what's left of the first shield, so the rest comes off the second
         Frame(5, statuses: On(Galvanize));
         Assert.Equal(10_000, Absorbed(BlackestNight, OtherGiver), 3);
         Assert.Equal(5_000, Absorbed(Galvanize), 3);

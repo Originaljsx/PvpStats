@@ -1,5 +1,4 @@
-//The only two things the tested files take from Dalamud, so that they compile without it.
-//Snapshots are always built from numbers in the tests, never from a character.
+//stubs for the two Dalamud types the tested files reference
 
 namespace Dalamud.Utility {
     internal static class StringExtensions {
