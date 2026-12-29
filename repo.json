@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.8.0.42",
+    "AssemblyVersion": "2.8.0.43",
     "Description": "A fork of SaMo's PvP Tracker. Adds Crystalline Conflict replays, and can share your ranked matches to ccstats.vercel.app if you turn it on. The rest is the same as the official plugin. Your match history is copied over the first time it runs, and you can have both installed. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker with Crystalline Conflict replays.",
-    "Changelog": "* Replay: the 2D view shows the real arena from above. Pick Simple 2D to go back to the map.\n* Replay: starts zoomed in, with the two spawns at the edges.\n* Replay: hover over a buff or debuff in the player list to see what it does.\n* The download is about 6 MB bigger because of the arena pictures.",
+    "Changelog": "* Replay: the crystal, the Castletown robots and the Red Sands creatures are shown as their game models in the 2D view.\n* Replay: buff and debuff icons are above the HP bar and 20% bigger.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798579867,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.42/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.42/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.42/latest.zip"
+    "LastUpdate": 1798583746,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.43/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.43/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.43/latest.zip"
   }
 ]
