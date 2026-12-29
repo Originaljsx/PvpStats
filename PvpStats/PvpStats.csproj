@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<Authors>SaMo</Authors>
 		<Company></Company>
-		<Version>2.8.0.42</Version>
+		<Version>2.8.0.43</Version>
 		<!-- separate name so it can be installed next to the official plugin -->
 		<AssemblyName>PvpStatsPlus</AssemblyName>
 		<RootNamespace>PvpStats</RootNamespace>
@@ -17,6 +17,10 @@
 			<Visible>false</Visible>
 		</Content>
 		<Content Include="..\images\arenas\*.jpg" LinkBase="arenas">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<Visible>false</Visible>
+		</Content>
+		<Content Include="..\images\models\*.png" LinkBase="models">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<Visible>false</Visible>
 		</Content>

@@ -5,7 +5,7 @@ name: Build and release
 
 on:
   push:
-    branches: [dev, 'claude/**']
+    branches: [dev]
   workflow_dispatch:
     inputs:
       test:

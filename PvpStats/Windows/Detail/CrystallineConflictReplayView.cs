@@ -19,6 +19,20 @@ internal class CrystallineConflictReplayView {
     private const float MapTextureSize = 2048f;
     //images/arenas. yalms along each side
     private const float ArenaImageYalms = 256f;
+    //images/models, from above and facing south. width of the picture and longest side of the model in yalms
+    private static readonly Dictionary<string, (float Width, float Longest)> Models = new() {
+        ["crystal"] = (6.8f, 8.31f),
+        ["yojimbo"] = (6.2f, 6.14f),
+        ["onmyoji"] = (4.4f, 6.27f),
+        ["antlion"] = (13.2f, 13f),
+        ["sabotender"] = (3f, 4.04f),
+        ["acutender"] = (3.6f, 7.3f),
+    };
+    //zoomed out, they're drawn bigger than they are, up to this many pixels
+    private const float ModelPixels = 48f;
+    //the crystal is in the way at its real size
+    private const float CrystalScale = 0.5f;
+    private const float CrystalPixels = 30f;
     private static readonly string[] ViewLabels = ["2D", "Simple 2D"];
     private static readonly string[] SpeedLabels = ["0.5x", "1x", "2x", "4x", "8x"];
     private static readonly float[] Speeds = [0.5f, 1f, 2f, 4f, 8f];
@@ -518,15 +532,17 @@ internal class CrystallineConflictReplayView {
             var point = ToScreen(position);
             float r = MathF.Max(8f, zoom * 1.8f);
             drawList.AddCircle(point, zoom * 5f, 0x80FFE97F, 48, 1.5f);
-            drawList.AddQuadFilled(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFE97F);
-            drawList.AddQuad(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFFFFF, 1.5f);
+            if(!DrawModel(drawList, "crystal", point, CrystalHeading(crystalIndex, position), zoom)) {
+                drawList.AddQuadFilled(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFE97F);
+                drawList.AddQuad(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFFFFF, 1.5f);
+            }
         }
 
         if(_showArena) DrawArena(drawList, ToScreen, zoom, hovered);
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
-        float iconHeight = Math.Clamp(radius * 0.8f, 10f * ImGuiHelpers.GlobalScale, 14f * ImGuiHelpers.GlobalScale);
+        float iconHeight = Math.Clamp(radius * 0.96f, 12f * ImGuiHelpers.GlobalScale, 17f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
         //draw the selected player on top
@@ -565,9 +581,7 @@ internal class CrystallineConflictReplayView {
                 var gauge = LimitGaugeOf(track);
                 float gaugeHeight = gauge != null ? 3f : 0;
                 float width = radius * 2.6f;
-                //always leaves room for the icons, so it doesn't move when they come and go. they may cover the circle's edge
-                float iconBottom = -radius * 0.7f;
-                Vector2 barMin = point + new Vector2(-width / 2f, iconBottom - iconHeight - 7f - gaugeHeight);
+                Vector2 barMin = point + new Vector2(-width / 2f, -radius - 9f - gaugeHeight);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 8f + gaugeHeight), 0xD0000000);
                 if(gauge is { } filled) {
                     drawList.AddRectFilled(barMin + new Vector2(0, 8f), barMin + new Vector2(width * filled, 10f), LimitGaugeColor(filled));
@@ -578,7 +592,8 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
-                DrawIconRow(drawList, new(barMin.X - 1f, point.Y + iconBottom), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
+                //above the bar, from its left edge
+                DrawIconRow(drawList, barMin - new Vector2(1f, 2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
@@ -602,6 +617,38 @@ internal class CrystallineConflictReplayView {
         DrawGauge(drawList, origin, size);
         if(_showArena) DrawArenaTimer(drawList, origin, size, hovered);
         drawList.PopClipRect();
+    }
+
+    //false in Simple 2D or if the picture isn't loaded. heading 0 is south, pi/2 is east
+    private bool DrawModel(ImDrawListPtr drawList, string name, Vector2 point, float heading, float zoom) {
+        if(_plugin.Configuration.SimpleReplayMapCC) return false;
+        var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{name}.png");
+        if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
+        var (width, longest) = Models[name];
+        var (least, pixels) = name == "crystal" ? (CrystalScale, CrystalPixels) : (1f, ModelPixels);
+        float half = width / 2f * MathF.Max(least * zoom, pixels * ImGuiHelpers.GlobalScale / longest);
+        Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * half;
+        Vector2 right = new(down.Y, -down.X);
+        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down);
+        return true;
+    }
+
+    //neither the crystal's nor the robots' heading is recorded, so this is the way they last moved
+    private static float? Heading(Vector2 from, Vector2 to) => Vector2.Distance(from, to) > 0.3f ? MathF.Atan2(to.X - from.X, to.Y - from.Y) : null;
+
+    private float CrystalHeading(int index, Vector2 position) {
+        for(int i = index; i >= 0; i--) {
+            if(Heading(new(_crystal[i].X, _crystal[i].Z), position) is { } heading) return heading;
+        }
+        return 0;
+    }
+
+    private float MarkerHeading(ReplayMarker marker) {
+        var position = MarkerPosition(marker);
+        for(int i = (marker.Path?.Count ?? 0) - 3; i >= 0; i -= 3) {
+            if(marker.Path![i] <= _time && Heading(new(marker.Path[i + 1], marker.Path[i + 2]), position) is { } heading) return heading;
+        }
+        return 0;
     }
 
     private Vector2 MarkerPosition(ReplayMarker marker) => MarkerPositionAt(marker, _time);
@@ -644,6 +691,15 @@ internal class CrystallineConflictReplayView {
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
         }
 
+        //dot if there's no picture
+        void Creature(ReplayMarkerKind kind, Vector2 point, float heading, string text, string tip) {
+            if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
+                Dot(point, big, 0xFF804080, text, tip);
+            } else if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(big, 3f * zoom)) {
+                ImGui.SetTooltip(tip);
+            }
+        }
+
         //ground circles. largest first so small ones stay visible
         foreach(var marker in _circles) {
             if(_time < marker.Start || _time >= marker.End) continue;
@@ -679,7 +735,7 @@ internal class CrystallineConflictReplayView {
                 ReplayMarkerKind.Sabotender => ("Sa", "Sabotender: 100,000 Needles, split between everyone in range."),
                 _ => ("Ac", "Acutender: a shield split between everyone in range."),
             };
-            Dot(toScreen(position), big, 0xFF804080, text, tip);
+            Creature(kind, toScreen(position), 0, text, tip);
         }
 
         foreach(var marker in _markers) {
@@ -797,7 +853,7 @@ internal class CrystallineConflictReplayView {
                         ReplayMarkerKind.Yojimbo => ("Yo", "Clockwork yojimbo: Tsujigiri, about 100,000."),
                         _ => ("On", "Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more."),
                     };
-                    Dot(point, big, 0xFF804080, text, tip);
+                    Creature(marker.Kind, point, MarkerHeading(marker), text, tip);
                     break;
             }
         }
@@ -884,7 +940,7 @@ internal class CrystallineConflictReplayView {
             drawList.AddImage(_plugin.WindowManager.GetTextureHandle(icon), min, max);
             string text = Math.Max(1, (int)MathF.Ceiling(left - 0.05f)).ToString();
             var bounds = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
-            Vector2 position = new((min.X + max.X - bounds.X) / 2f, max.Y - bounds.Y + 3f * ImGuiHelpers.GlobalScale);
+            Vector2 position = new((min.X + max.X - bounds.X) / 2f, max.Y - bounds.Y + ImGuiHelpers.GlobalScale);
             foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, position + offset, 0xFF000000, text);
             drawList.AddText(ImGui.GetFont(), fontSize, position, 0xFFFFFFFF, text);
             x = max.X + 1f;
