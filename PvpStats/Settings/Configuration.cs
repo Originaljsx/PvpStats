@@ -22,6 +22,10 @@ public class Configuration : IPluginConfiguration {
     public bool? EnableTimelineCC { get; set; }
     public bool? EnableActionAnalyticsCC { get; set; }
     public bool? EnableReplayCC { get; set; }
+    //null is off
+    public bool? DeleteOldReplaysCC { get; set; }
+    public int DeleteReplaysAfterDaysCC { get; set; } = 90;
+    public bool KeepFavoriteReplaysCC { get; set; } = true;
     public bool? EnableEnhancedTrackingCC { get; set; }
     public bool? ShowAdvancedScoreboardCC { get; set; }
     public bool? EnableTimelineFL { get; set; }
