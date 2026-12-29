@@ -31,7 +31,7 @@ Open a Crystalline Conflict match and go to the **Replay** tab. It shows all ten
 
 Scroll to zoom, drag to move the map, and click a player to select them. In the **Timeline** tab, clicking a time opens the replay at that moment.
 
-Only matches you play with this plugin installed have a replay. Each one takes up about 150 KB. To stop recording them, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**.
+Only matches you play with this plugin installed have a replay. Each one takes up about 150 KB. To stop recording them, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**. You can also have old replays deleted there, which is off by default.
 
 ## Sharing to ccstats
 Sharing is off unless you turn it on, and only covers ranked Crystalline Conflict matches from Season 12 on.
