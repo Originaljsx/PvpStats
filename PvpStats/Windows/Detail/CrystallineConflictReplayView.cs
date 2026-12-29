@@ -494,8 +494,7 @@ internal class CrystallineConflictReplayView {
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
-        List<(Track Track, Vector2 Point, List<(uint Icon, float Aspect, float Left)> Icons)> iconRows = [];
-        List<(Track Track, Vector2 Point, float Radius)> taken = [];
+        float iconHeight = Math.Clamp(radius * 1.1f, 13f * ImGuiHelpers.GlobalScale, 18f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
         //draw the selected player on top
@@ -504,7 +503,6 @@ internal class CrystallineConflictReplayView {
             var point = ToScreen(state.Position);
             var sample = state.Sample;
             bool dead = sample.Hp == 0;
-            taken.Add((track, point, radius));
             float distance = Vector2.Distance(point, io.MousePos);
             if(distance < clickedDistance) {
                 clicked = track;
@@ -535,7 +533,9 @@ internal class CrystallineConflictReplayView {
                 var gauge = LimitGaugeOf(track);
                 float gaugeHeight = gauge != null ? 3f : 0;
                 float width = radius * 2.6f;
-                Vector2 barMin = point + new Vector2(-width / 2f, -radius - 11f - gaugeHeight);
+                //always leaves room for the icons, so it doesn't move when they come and go. they may cover the circle's edge
+                float iconBottom = -radius * 0.7f;
+                Vector2 barMin = point + new Vector2(-width / 2f, iconBottom - iconHeight - 9f - gaugeHeight);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 8f + gaugeHeight), 0xD0000000);
                 if(gauge is { } filled) {
                     drawList.AddRectFilled(barMin + new Vector2(0, 8f), barMin + new Vector2(width * filled, 10f), LimitGaugeColor(filled));
@@ -546,8 +546,7 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
-                var icons = IconsOver(track);
-                if(icons.Count > 0) iconRows.Add((track, point, icons));
+                DrawIconRow(drawList, new(barMin.X - 1f, point.Y + iconBottom), iconHeight, 11f, IconsOver(track));
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
@@ -562,24 +561,6 @@ internal class CrystallineConflictReplayView {
                 drawList.AddText(textPosition + new Vector2(1), 0xFF000000, name);
                 drawList.AddText(textPosition, marked ? highlight : 0xFFFFFFFF, name);
             }
-        }
-        //the first icon always sits at the right edge of the circle. the others only show if they don't cover another player,
-        //the list has them all. drawn last so other players don't cover them
-        float iconHeight = Math.Clamp(radius * 1.1f, 15f * ImGuiHelpers.GlobalScale, 20f * ImGuiHelpers.GlobalScale);
-        taken.AddRange(iconRows.Select(x => (x.Track, x.Point + new Vector2(radius + iconHeight / 2f, 0), iconHeight / 2f)));
-        foreach(var (track, point, icons) in iconRows) {
-            float left = point.X + radius + 1f;
-            float x = left;
-            int count = 0;
-            foreach(var (_, aspect, _) in icons) {
-                float width = aspect * iconHeight;
-                Vector2 middle = new(x + width / 2f, point.Y);
-                if(count > 0 && taken.Exists(o => o.Track != track && MathF.Abs(o.Point.X - middle.X) < o.Radius + width / 2f && MathF.Abs(o.Point.Y - middle.Y) < o.Radius + iconHeight / 2f)) break;
-                taken.Add((track, middle, iconHeight / 2f));
-                x += width + 1f;
-                count++;
-            }
-            DrawIconRow(drawList, new(left, point.Y + iconHeight / 2f), iconHeight, 11f, icons.GetRange(0, count));
         }
         if(hovered && ImGui.IsMouseReleased(ImGuiMouseButton.Left) && !_dragged) {
             _selected = clicked;
