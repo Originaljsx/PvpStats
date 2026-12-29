@@ -556,7 +556,7 @@ internal class CrystallineConflictReplayView {
             }
             if(_showNames || marked) {
                 string name = dead ? $"{track.Alias.Name} (KO)" : track.Alias.Name;
-                float fontSize = 9f * ImGuiHelpers.GlobalScale;
+                float fontSize = 8f * ImGuiHelpers.GlobalScale;
                 var textSize = ImGui.CalcTextSize(name) * (fontSize / ImGui.GetFontSize());
                 Vector2 textPosition = point + new Vector2(-textSize.X / 2f, radius + 2f);
                 drawList.AddText(ImGui.GetFont(), fontSize, textPosition + new Vector2(1), 0xFF000000, name);
