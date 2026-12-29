@@ -114,6 +114,8 @@ internal static class WebsiteDetails {
             //who, when it began, when it was halved or -1, and when it ended
             guards = replay.Guards?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), x.Cracked is { } cracked ? Tenths(cracked) : -1, Tenths(x.End) })
                 .Where(x => x[0] >= 0).ToArray(),
+            //who, and when they began and stopped casting Standard-issue Elixir
+            elixirs = replay.Elixirs?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), Tenths(x.End) }).Where(x => x[0] >= 0 && x[1] >= 0).ToArray(),
             //who each launch gave the feather boost to
             caught = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.Turbulence)
                 .Select(x => new[] { Time(x.Timestamp) }.Concat(x.Players.Select(IndexOf).Where(i => i >= 0)).ToArray()).ToArray(),
