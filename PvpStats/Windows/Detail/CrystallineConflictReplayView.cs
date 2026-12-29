@@ -555,8 +555,8 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(barMin, barMin + new Vector2(width * kept, 2f), LimitGaugeColor(kept));
             }
             if(_showNames || marked) {
-                string name = dead ? $"{track.Alias.Name} (KO)" : track.Alias.Name;
-                float fontSize = 8f * ImGuiHelpers.GlobalScale;
+                string name = dead ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
+                float fontSize = 7f * ImGuiHelpers.GlobalScale;
                 var textSize = ImGui.CalcTextSize(name) * (fontSize / ImGui.GetFontSize());
                 Vector2 textPosition = point + new Vector2(-textSize.X / 2f, radius + 2f);
                 drawList.AddText(ImGui.GetFont(), fontSize, textPosition + new Vector2(1), 0xFF000000, name);
@@ -738,7 +738,7 @@ internal class CrystallineConflictReplayView {
                     //no path in older recordings
                     if(marker.Path == null) break;
                     if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
-                        Label(point - new Vector2(0, big + 8f), caught.Alias.Name, ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
+                        Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
                     }
                     Dot(point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : "F", "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
                     break;
@@ -790,10 +790,11 @@ internal class CrystallineConflictReplayView {
                 //show who picked it up for 5s
                 if(MedicineKitData.RespawnSeconds - left < 5f) {
                     var taken = kit.Pickups[last];
-                    var nameSize = ImGui.CalcTextSize(taken.Name);
+                    string takenBy = ShortName(new(taken.Name, ""));
+                    var nameSize = ImGui.CalcTextSize(takenBy);
                     Vector2 namePosition = point + new Vector2(-nameSize.X / 2f, -r - nameSize.Y - 1f);
-                    drawList.AddText(namePosition + new Vector2(1), 0xFF000000, taken.Name);
-                    drawList.AddText(namePosition, ImGui.GetColorU32(taken.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam), taken.Name);
+                    drawList.AddText(namePosition + new Vector2(1), 0xFF000000, takenBy);
+                    drawList.AddText(namePosition, ImGui.GetColorU32(taken.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam), takenBy);
                 }
             }
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
@@ -801,6 +802,9 @@ internal class CrystallineConflictReplayView {
             }
         }
     }
+
+    //first name and last initial, for the map
+    private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 
     //texture, width / height, seconds left
     private List<(uint Icon, float Aspect, float Left)> IconsOver(Track track) {
