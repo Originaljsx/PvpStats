@@ -19,7 +19,7 @@ internal sealed class WebsiteService : IDisposable {
     /// <summary>Where the website is. While this is empty nothing about sharing is shown.</summary>
     private const string DefaultAddress = "https://ccstats.vercel.app";
     /// <summary>The first ranked season the website has.</summary>
-    private const string FirstSeason = "20";
+    private const string FirstSeason = "19";
 
     private readonly Plugin _plugin;
     private readonly WebsiteClient? _client;

@@ -8,7 +8,7 @@ namespace PvpStats.Windows;
 /// <summary>Asks once whether to share ranked matches. Closing it without an answer asks again next time.</summary>
 internal class ShareWindow : Window {
     internal const string WhatIsSent =
-        "Uploads the scoreboard, advanced stats, 2D replay, timeline, graphs, actions and your rank for ranked Crystalline Conflict matches from Season 20 on.\n\n" +
+        "Uploads the scoreboard, advanced stats, 2D replay, timeline, graphs, actions and your rank for ranked Crystalline Conflict matches from Season 19 on.\n\n" +
         "All ten players' character names are public on the website.\n\n" +
         "Chat, account IDs and other game modes are never uploaded.";
 
@@ -36,7 +36,7 @@ internal class ShareWindow : Window {
         ImGui.Spacing();
         ImGui.TextWrapped(WhatIsSent);
         ImGui.Spacing();
-        ImGui.TextWrapped("To verify your character, you'll get a link to put in your Lodestone profile. Matches you already played from Season 20 on upload after that. " +
+        ImGui.TextWrapped("To verify your character, you'll get a link to put in your Lodestone profile. Matches you already played from Season 19 on upload after that. " +
             "You can turn this off or delete your data in Settings > Website.");
         ImGui.Spacing();
         var size = new Vector2(120f, 0f) * ImGuiHelpers.GlobalScale;
@@ -49,7 +49,7 @@ internal class ShareWindow : Window {
     private void DrawDetailsQuestion() {
         ImGui.TextWrapped("ccstats.vercel.app now supports advanced stats, 2D replays, timelines, graphs and actions. They show where all ten players moved and what they used.");
         ImGui.Spacing();
-        ImGui.TextWrapped("Upload them too? Your matches from Season 20 on will be uploaded again to add them. " +
+        ImGui.TextWrapped("Upload them too? Your matches from Season 19 on will be uploaded again to add them. " +
             "All ten players' character names are now public on the website.");
         ImGui.Spacing();
         ImGui.TextWrapped("You can change this in Settings > Website.");
@@ -64,7 +64,7 @@ internal class ShareWindow : Window {
     private void DrawTimelineQuestion() {
         ImGui.TextWrapped("ccstats.vercel.app now supports the Timeline, Graphs and Actions tabs. They show what all ten players used, and when.");
         ImGui.Spacing();
-        ImGui.TextWrapped("Upload them too? Your matches from Season 20 on will be uploaded again to add them.");
+        ImGui.TextWrapped("Upload them too? Your matches from Season 19 on will be uploaded again to add them.");
         ImGui.Spacing();
         ImGui.TextWrapped("You can change this in Settings > Website.");
         ImGui.Spacing();

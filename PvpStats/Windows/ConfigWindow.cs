@@ -752,7 +752,7 @@ internal class ConfigWindow : Window {
 
             ImGui.Separator();
             ImGui.TextColored(_plugin.Configuration.Colors.Header, "3. Check");
-            ImGui.TextWrapped("Save your profile, then press Check. Your ranked matches from Season 20 on will upload and your credit will show on the website. " +
+            ImGui.TextWrapped("Save your profile, then press Check. Your ranked matches from Season 19 on will upload and your credit will show on the website. " +
                 "Your characters aren't linked to each other publicly.");
             foreach(var (alias, page) in website.Characters) {
                 using var id = ImRaii.PushId(alias.FullName);
