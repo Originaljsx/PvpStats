@@ -110,11 +110,11 @@ public static class ArenaEventData {
         or ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
 
     /// <summary>
-    /// A trick floor flips about 5s after someone steps on it, but the game tells the client
-    /// nothing of the wait, only the flip. So only the flip is shown, for this long.
+    /// A trick floor flips about 5s after someone steps on it. The flip is shown for this long.
+    /// The wait before it is in <see cref="TrickFloorTrack"/>.
     /// </summary>
     public const float TrickFloorFlipSeconds = 1f;
-    /// <summary>It is purple this long before it flips.</summary>
+    /// <summary>It is purple this long before it flips. Only for replays that don't have when it was set off.</summary>
     public const float TrickFloorPurpleSeconds = 3f;
     /// <summary>The mats are squares this far from middle to edge, side by side in a cross.</summary>
     public const float TrickFloorHalfSize = 5f;
