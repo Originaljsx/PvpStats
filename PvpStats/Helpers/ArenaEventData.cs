@@ -51,7 +51,8 @@ public enum ReplayMarkerKind {
     Flip = 13,
     //one of a heat wave's healing circles: on the ground from Start, heals at End
     GeyserCircle = 14,
-    //a limit break's, Seraph's or turret's circle on the ground, see LimitCircleData. Id is the action
+    //the circle an action leaves on the ground, see PersistentAreaEffectData. Id is the action.
+    //not only limit breaks: the name stays because saved matches have it
     LimitCircle = 15,
 }
 

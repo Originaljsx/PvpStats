@@ -168,7 +168,7 @@ internal class CrystallineConflictReplayView {
             }
             _markers.Add(marker);
         }
-        _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && LimitCircleData.Circles.ContainsKey(x.Id)).OrderByDescending(x => LimitCircleData.Circles[x.Id].Radius));
+        _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && PersistentAreaEffectData.Circles.ContainsKey(x.Id)).OrderByDescending(x => PersistentAreaEffectData.Circles[x.Id].Radius));
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
             if(arenaEvent.Kind == ArenaEventKind.Onmyojutsu) {
@@ -614,10 +614,10 @@ internal class CrystallineConflictReplayView {
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
         }
 
-        //limit break, Seraph and turret circles, under everything else. bigger ones first, so the smaller are on top
+        //the circles actions leave on the ground, under everything else. bigger ones first, so the smaller are on top
         foreach(var marker in _circles) {
             if(_time < marker.Start || _time >= marker.End) continue;
-            var circle = LimitCircleData.Circles[marker.Id];
+            var circle = PersistentAreaEffectData.Circles[marker.Id];
             bool friendly = marker.Player != null && (_tracks.FirstOrDefault(x => x.Alias.Equals(marker.Player))?.Friendly ?? false);
             uint team = ImGui.GetColorU32(friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
             var point = toScreen(new(marker.X, marker.Z));
