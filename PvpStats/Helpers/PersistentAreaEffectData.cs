@@ -3,15 +3,9 @@ using System.Collections.Generic;
 
 namespace PvpStats.Helpers;
 
-/// <summary>
-/// The actions that leave a circle on the ground for a while: limit breaks, the scholar's Seraph, the machinist's turret,
-/// Doton and Salted Earth. Radius and length are the game's own for each action. Status is what its user has for as long as the circle is there.
-/// </summary>
+//actions that leave a circle on the ground. Status is what the caster has while it's up
 public static class PersistentAreaEffectData {
-    /// <param name="Seconds">
-    /// The most it lasts from when it takes effect, read from combat logs of December 2026.
-    /// Moving Mesotes does not start it over.
-    /// </param>
+    //max duration, from combat logs (Dec 2026). moving Mesotes doesn't reset it
     public readonly record struct Circle(string Name, float Radius, float Seconds, uint Status, string Tip);
 
     public const uint SummonSeraph = 29237;

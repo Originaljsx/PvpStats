@@ -1,7 +1,7 @@
 # PvP Tracker Plus
 <img src="https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png" width="128" height="128">
 
-A fork of [PvP Tracker](https://github.com/wrath16/PvpStats), SaMo's Dalamud plugin that records your PvP matches in Final Fantasy XIV. It adds replays for Crystalline Conflict, and can share your ranked matches to [ccstats.vercel.app](https://ccstats.vercel.app). The rest is the same as the official plugin.
+A fork of SaMo's [PvP Tracker](https://github.com/wrath16/PvpStats), a Dalamud plugin that records your PvP matches in Final Fantasy XIV. Adds Crystalline Conflict replays and optional sharing of ranked matches to [ccstats.vercel.app](https://ccstats.vercel.app). Everything else is the same as the official plugin.
 
 ![Replay](https://github.com/user-attachments/assets/6f8d22ca-f8f7-4925-8e89-55c55360233c)
 ![Scoreboard](https://github.com/user-attachments/assets/94b5af01-56a3-4499-a0ac-bde6d1dba64d)
@@ -31,16 +31,16 @@ Open a Crystalline Conflict match and go to the **Replay** tab. It shows all ten
 
 Scroll to zoom, drag to move the map, and click a player to select them. In the **Timeline** tab, clicking a time opens the replay at that moment.
 
-Only matches you play with this plugin installed have a replay. Each one takes up about 150 KB. To stop recording them, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**. You can also have old replays deleted there, which is off by default.
+Matches only have a replay if you played them with this plugin installed. Replays are about 150 KB each. To turn recording off, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**. There is also an option to delete old replays, off by default.
 
 ## Sharing to ccstats
-Sharing is off unless you turn it on, and only covers ranked Crystalline Conflict matches from Season 12 on.
+Sharing is off by default and only covers ranked Crystalline Conflict matches from Season 12 on.
 
 1. In Settings > **Website**, tick **Share my ranked Crystalline Conflict matches**.
 2. Copy the link it gives you into your Lodestone profile and save the profile.
 3. Press **Check**. Nothing is uploaded before this.
 
-The names of all ten players in a shared match are public. You can choose there whether replays, advanced stats and the timeline are included. **Delete my data** turns sharing off and deletes your uploads, but a match that someone else also uploaded stays up.
+The names of all ten players in a shared match are public. You can choose whether replays, advanced stats and the timeline are included. **Delete my data** turns sharing off and deletes your uploads, but a match that someone else also uploaded stays up.
 
 ## Credits
 PvP Tracker is made by SaMo ([wrath16/PvpStats](https://github.com/wrath16/PvpStats)).

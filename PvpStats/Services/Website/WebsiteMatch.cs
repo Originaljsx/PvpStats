@@ -7,15 +7,12 @@ using System.Linq;
 
 namespace PvpStats.Services.Website;
 
-/// <summary>
-/// A match as the website takes it: the final scoreboard and, for players who
-/// agreed to it, the Advanced columns, the 2D replay and what the other tabs show. Account and content
-/// IDs and chat are never part of it.
-/// </summary>
+//upload format for a match: the scoreboard, plus the Advanced columns, replay and timeline if the player opted in
+//never includes account IDs, content IDs or chat
 internal static class WebsiteMatch {
     private const int TeamSize = 5;
 
-    /// <summary>Whether a match can be shared: ranked and finished. The game's scoreboard is missing whoever left.</summary>
+    //ranked and finished
     public static bool IsShareable(CrystallineConflictMatch match) =>
         match.MatchType == CrystallineConflictMatchType.Ranked
         && match.IsCompleted && !match.IsDeleted && !match.IsSpectated
@@ -25,8 +22,7 @@ internal static class WebsiteMatch {
         && post.Teams.Values.All(x => x.PlayerStats.Count is > 0 and <= TeamSize)
         && post.Teams.Values.All(x => x.PlayerStats.All(y => y.Player is not null && y.Job != null && y.Team != null));
 
-    /// <param name="timeline">Null to send only the game's own scoreboard.</param>
-    /// <param name="events">Whether what the Timeline, Graphs and Actions tabs show goes along.</param>
+    //timeline is null to send only the scoreboard. events includes the Timeline, Graphs and Actions tabs
     public static object Create(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, bool events) {
         var post = match.PostMatch!;
         var rows = post.Teams.Values.SelectMany(x => x.PlayerStats).ToList();
@@ -39,7 +35,7 @@ internal static class WebsiteMatch {
             matchType = "Ranked",
             dataCenter = match.DataCenter,
             gameVersion = match.GameVersion,
-            //the website keeps the details recorded by the newest version
+            //the website prefers details from the newest version
             pluginVersion = match.PluginVersion,
             endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
             durationS = Seconds(post.MatchDuration),
@@ -87,7 +83,7 @@ internal static class WebsiteMatch {
         };
     }
 
-    /// <summary>Who was seen at the start and is not on the scoreboard, up to the places it leaves open.</summary>
+    //leavers aren't on the scoreboard, so fill the open slots with players seen at the start
     private static List<(CrystallineConflictTeamName Team, CrystallineConflictPlayer Player)> Left(CrystallineConflictMatch match) {
         var stayed = match.PostMatch!.Teams.Values.SelectMany(x => x.PlayerStats).Select(x => x.Player!).ToList();
         return match.PostMatch.Teams.SelectMany(x => (match.Teams.GetValueOrDefault(x.Key)?.Players ?? [])

@@ -24,7 +24,7 @@ public class ReplayCodecTests {
         Assert.Equal(-1.5f, samples[0].Rotation, 0.02f);
         Assert.Equal((61_500u, 7_500u, (byte)33), (samples[0].Hp, samples[0].Mp, samples[0].Shield));
         Assert.Equal(0u, samples[1].Hp);
-        //one that was cut off is left out
+        //truncated sample is dropped
         Assert.Single(ReplayCodec.ReadPlayer(data[..^1]));
         Assert.Empty(ReplayCodec.ReadPlayer(null));
     }
@@ -43,7 +43,7 @@ public class LimitGaugeTests {
         track.AddExact("Me", 0, 40);
         track.AddBar("Someone", 0, 50);
         Assert.Equal(["Me"], track.Pack()!.Keys);
-        //the ends of the fill sit 10% inside the frame
+        //fill inset 10% on each side of the frame
         for(int i = 0; i <= 100; i += 2) track.Check((byte)(10 + i * 80 / 100), (byte)i);
         var packed = track.Pack()!;
         Assert.InRange(Assert.Single(LimitGaugeTrack.Read(packed["Someone"])).Percent, 45, 55);
@@ -81,7 +81,7 @@ public class MedicineKitTests {
 
     [Fact]
     public void Matches_a_pickup_to_the_nearest_kit_that_is_there() {
-        //the second is nearer the first kit, but that one was just taken
+        //second pickup is closer to kit 0, but that one is still on cooldown
         Assert.Equal([0, 1, 0, -1], MedicineKitData.Assign(Spots, [(30, new(2, 0)), (40, new(13, 0)), (60, new(1, 1)), (70, new(0, 100))]));
     }
 

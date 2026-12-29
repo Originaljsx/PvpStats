@@ -22,7 +22,7 @@ public class Configuration : IPluginConfiguration {
     public bool? EnableTimelineCC { get; set; }
     public bool? EnableActionAnalyticsCC { get; set; }
     public bool? EnableReplayCC { get; set; }
-    //null is off
+    //null = off
     public bool? DeleteOldReplaysCC { get; set; }
     public int DeleteReplaysAfterDaysCC { get; set; } = 90;
     public bool KeepFavoriteReplaysCC { get; set; } = true;
@@ -33,19 +33,19 @@ public class Configuration : IPluginConfiguration {
 
     public bool? DisableMatchGuardsRW { get; set; }
 
-    //null until the player has answered
+    //null = not answered yet
     public bool? ShareMatchesCC { get; set; }
-    //only matches that ended after this are sent
+    //only send matches that ended after this
     public DateTime? ShareMatchesFrom { get; set; }
-    //whether the Advanced columns and the 2D replay go along. null until the player has answered
+    //Advanced columns and 2D replay. null = not answered yet
     public bool? ShareDetailsCC { get; set; }
-    //whether the timeline, graphs and actions go along with those. null until the player has answered
+    //timeline, graphs and actions. null = not answered yet
     public bool? ShareTimelineCC { get; set; }
-    //what the website knows this install by. whoever has it can send and delete matches in the player's name
+    //secret. anyone with this can upload and delete matches as this player
     public string? WebsiteToken { get; set; }
-    //what the website was last told about ShareMatchesCC. null is on, as it takes that from anyone who connects
+    //last value of ShareMatchesCC sent to the website. null = on, the website's default
     public bool? WebsiteSharing { get; set; }
-    //only set by hand, to test against another website
+    //override for testing, not in the UI
     public string? WebsiteAddress { get; set; }
 
     public bool EnablePlayerLinking { get; set; } = true;

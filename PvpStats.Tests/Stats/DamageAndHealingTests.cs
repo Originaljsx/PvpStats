@@ -11,14 +11,14 @@ public class MitigationTests {
     private const uint Protect = 1415, Phalanx = 3210, HorridRoar = 3179, CelestialTide = 3106;
 
     private static List<Share> Split(double damage, StatusOn[] onTarget, StatusOn[]? onAttacker = null) {
-        List<Share> shares = [new(9, 9, 9)]; //whatever was there from the hit before is cleared
+        List<Share> shares = [new(9, 9, 9)]; //leftover from a previous hit, should be cleared
         MitigationData.Split(damage, Attacker, Target, onTarget, onAttacker, shares);
         return shares;
     }
 
     [Fact]
     public void One_status_prevented_the_difference_with_the_full_hit() {
-        //10,000 less 10% is 9,000
+        //10,000 - 10% = 9,000
         var share = Assert.Single(Split(9_000, [new(Protect, Ally, 0)]));
         Assert.Equal((Ally, Protect), (share.Source, share.StatusId));
         Assert.Equal(1_000, share.Amount, 6);
@@ -38,7 +38,7 @@ public class MitigationTests {
     public void Guard_gets_nothing_for_a_hit_that_ignored_it() {
         Assert.Equal(99_000, Assert.Single(Split(1_000, [new(Guard, Target, 0)])).Amount, 3);
         Assert.Empty(Split(GuardIgnoredAbove + 1, [new(Guard, Target, 0)]));
-        //halved Guard lets large hits through
+        //halved Guard doesn't stop large hits
         Assert.Equal(20_000, Assert.Single(Split(20_000, [new(GuardHalved, Target, 0)])).Amount, 6);
     }
 
@@ -47,7 +47,7 @@ public class MitigationTests {
         Assert.Equal(5_000, Assert.Single(Split(5_000, [], [new(HorridRoar, Target, 0)])).Amount, 6);
         Assert.Empty(Split(5_000, [new(HorridRoar, Attacker, 0)]));
         Assert.Empty(Split(5_000, [], [new(Protect, Ally, 0)]));
-        //lowers only what is done to whoever used it
+        //only applies to damage dealt to the caster
         Assert.Empty(Split(5_000, [], [new(HorridRoar, Ally, 0)]));
     }
 
@@ -123,7 +123,7 @@ public class AmplificationTests {
 public class HealingTests {
     [Fact]
     public void Works_out_what_healing_reductions_took() {
-        //a 16,000 Recuperate lands for 13,600 under one and 11,560 under two
+        //16,000 Recuperate: 13,600 with one reduction, 11,560 with two
         Assert.Equal(2_400, HealingData.Reduced(13_600, 1), 6);
         Assert.Equal(4_440, HealingData.Reduced(11_560, 2), 6);
         Assert.Equal(0, HealingData.Reduced(16_000, 0));

@@ -5,53 +5,46 @@ using System.Linq;
 
 namespace PvpStats.Helpers;
 
-/// <summary>
-/// Everyone's limit gauge over a match. Your own is read exactly. The other nine come from
-/// the game's match data, or failing that from the bars in its team lists. What each of the two
-/// says for you is compared with your exact gauge, to check it can be trusted (and for the bars,
-/// to learn which widths are empty and full), so a changed game records nothing rather than wrong values.
-/// No game dependencies.
-/// </summary>
+//limit gauges over a match. the local player's is exact, the rest come from the director or the team list bars
+//both are checked against the local player's gauge, and nothing is saved if they don't match
+//keep this free of game types, the tests compile it
 internal sealed class LimitGaugeTrack {
     public readonly record struct Sample(float Time, byte Percent);
 
     public const int SampleSize = 3;
-    //a bar is about 40 pixels wide and catches up with the real value a moment late
+    //bars are ~40px wide and lag a bit behind the real value
     private const int Tolerance = 8;
     private const int MinimumChecks = 25;
     private const float MinimumAgreement = 0.8f;
-    //how far the ends of the fill may sit inside its frame, in percent of the frame
+    //max gap between the fill and its frame, in percent
     private const int MaximumInset = 25;
-    //your gauge has to have been seen in this many different tenths, or a stuck bar could pass
+    //min distinct 10% steps seen, so a stuck bar doesn't pass
     private const int MinimumTenths = 4;
 
     private readonly Dictionary<string, List<Sample>> _exact = [];
     private readonly Dictionary<string, List<Sample>> _bars = [];
     private readonly Dictionary<string, List<Sample>> _data = [];
 
-    //the match data is in whole percents, but can change a moment before or after your exact gauge
+    //whole percent, and can update slightly before or after the exact gauge
     private const int DataTolerance = 3;
     private const float DataMinimumAgreement = 0.9f;
     private const int MinimumComparisons = 10;
     private const float MinimumNear = 0.7f;
-    //(match data, your exact gauge) -> times seen
+    //(director value, exact gauge) -> count
     private readonly Dictionary<(byte Data, byte Exact), int> _dataChecks = [];
-    //whether any player's was more than 100, so not a percentage
+    //saw a value over 100, so it isn't a percentage
     private bool _dataOutOfRange;
 
-    //(your bar's fill, your exact gauge) -> times seen
+    //(bar fill, exact gauge) -> count
     private readonly Dictionary<(byte Filled, byte Exact), int> _checks = [];
 
-    /// <summary>Which fill is an empty gauge and which a full one, and how often your own bar then agreed.</summary>
+    //fill at 0% and 100%, and how often the bar matched the exact gauge
     public readonly record struct Scale(int Empty, int Full, int Agreed, int Checks, int Tenths) {
         public bool Trusted => Checks >= MinimumChecks && Tenths >= MinimumTenths && Agreed >= Checks * MinimumAgreement;
         public byte PercentOf(byte filled) => (byte)Math.Clamp(MathF.Round((filled - Empty) * 100f / (Full - Empty)), 0, 100);
     }
 
-    /// <summary>
-    /// How much of a bar's frame is filled, in percent, from its two layers.
-    /// The fill is hidden when empty. Null if neither is showing.
-    /// </summary>
+    //bar fill in percent. the fill layer is hidden when empty
     public static byte? FilledOf(float? widthA, float? widthB) {
         float a = widthA ?? 0, b = widthB ?? 0;
         float frame = Math.Max(a, b);
@@ -59,7 +52,7 @@ internal sealed class LimitGaugeTrack {
         return (byte)Math.Clamp(MathF.Round(Math.Min(a, b) / frame * 100f), 0, 100);
     }
 
-    /// <summary>Whether a name in the team list is this player, allowing for the game's shortened name settings.</summary>
+    //handles the game's shortened name settings
     public static bool NameMatches(string shown, string fullName) {
         if(shown.Length == 0) return false;
         if(shown == fullName) return true;
@@ -72,7 +65,7 @@ internal sealed class LimitGaugeTrack {
 
     public void AddBar(string alias, float time, byte filled) => Add(_bars, alias, time, filled);
 
-    /// <summary>Your own bar next to your exact gauge.</summary>
+    //local player's bar vs exact gauge
     public void Check(byte filled, byte exact) {
         _checks[(filled, exact)] = _checks.GetValueOrDefault((filled, exact)) + 1;
     }
@@ -85,7 +78,7 @@ internal sealed class LimitGaugeTrack {
         Add(_data, alias, time, percent);
     }
 
-    /// <summary>The match data for you next to your exact gauge.</summary>
+    //local player's director value vs exact gauge
     public void CheckData(byte data, byte exact) {
         _dataChecks[(data, exact)] = _dataChecks.GetValueOrDefault((data, exact)) + 1;
     }
@@ -95,7 +88,6 @@ internal sealed class LimitGaugeTrack {
         _dataChecks.Values.Sum(),
         _dataChecks.Keys.Select(x => x.Exact / 10).Distinct().Count());
 
-    /// <summary>Whether the match data can be used for the others.</summary>
     public bool DataTrusted {
         get {
             var (agreed, checks, tenths) = DataAgreement();
@@ -103,10 +95,7 @@ internal sealed class LimitGaugeTrack {
         }
     }
 
-    /// <summary>
-    /// How often the match data for someone else was near their bar. Your own gauge can't tell
-    /// whether the game fills in the others', the enemy team's above all.
-    /// </summary>
+    //director value vs bar for another player, since the game might not fill in the enemy team
     private (int Near, int Compared) CompareWithBar(string alias, Scale scale) {
         if(!_bars.TryGetValue(alias, out var bars) || !_data.TryGetValue(alias, out var data)) return (0, 0);
         int near = 0, compared = 0;
@@ -119,14 +108,14 @@ internal sealed class LimitGaugeTrack {
         return (near, compared);
     }
 
-    /// <summary>Whether someone else's bar, when it is good itself, says their match data is wrong.</summary>
+    //true if a player's bar is reliable and contradicts the director value
     private bool BarDisagrees(string alias, Scale scale) {
         if(!scale.Trusted) return false;
         var (near, compared) = CompareWithBar(alias, scale);
         return compared >= MinimumComparisons && near < compared * MinimumNear;
     }
 
-    /// <summary>The scale your own bar fits best. The plain one, frame edge to frame edge, wins a tie.</summary>
+    //best fit for the local player's bar. full frame width wins ties
     public Scale FindScale() {
         int checks = _checks.Values.Sum();
         int tenths = _checks.Keys.Select(x => x.Exact / 10).Distinct().Count();
@@ -140,7 +129,7 @@ internal sealed class LimitGaugeTrack {
                 foreach(var ((filled, exact), times) in _checks) {
                     int off = Math.Abs(scale.PercentOf(filled) - exact);
                     if(off <= Tolerance) agreed += times;
-                    //one bar that is far behind should not count for more than being wrong
+                    //cap the error so one lagging sample doesn't dominate
                     error += (long)Math.Min(off, 2 * Tolerance) * times;
                 }
                 if(error < bestError) {
@@ -169,7 +158,7 @@ internal sealed class LimitGaugeTrack {
         track.Add(new(time, percent));
     }
 
-    /// <summary>Player alias -> packed samples, or null if nothing was read.</summary>
+    //player alias -> packed samples
     public Dictionary<string, byte[]>? Pack() {
         Dictionary<string, byte[]> packed = [];
         var scale = FindScale();

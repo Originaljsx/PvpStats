@@ -222,11 +222,7 @@ public sealed class Plugin : IDalamudPlugin {
         Configuration?.Save();
     }
 
-    /// <summary>
-    /// This fork keeps its own settings and match database so it can never
-    /// damage the official plugin's. The first time it runs it starts from a
-    /// copy of them, so existing match history is all there.
-    /// </summary>
+    //the fork has its own config and database. copy the official plugin's on first run
     private void ImportFromOfficialPlugin() {
         const string officialName = "PvpStats";
         var ownDirectory = PluginInterface.GetPluginConfigDirectory();
@@ -237,7 +233,7 @@ public sealed class Plugin : IDalamudPlugin {
         var ownDatabase = System.IO.Path.Combine(ownDirectory, DatabaseName);
         var officialDatabase = System.IO.Path.Combine(officialDirectory, DatabaseName);
         if(!System.IO.File.Exists(ownDatabase) && System.IO.File.Exists(officialDatabase)) {
-            //the official plugin may have its database open right now
+            //may be locked by the official plugin
             static void Copy(string from, string to) {
                 using var source = new System.IO.FileStream(from, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete);
                 using var target = new System.IO.FileStream(to + ".importing", System.IO.FileMode.Create, System.IO.FileAccess.Write);
@@ -255,7 +251,7 @@ public sealed class Plugin : IDalamudPlugin {
         var ownConfig = PluginInterface.ConfigFile.FullName;
         var officialConfig = System.IO.Path.Combine(configRoot, $"{officialName}.json");
         if(!System.IO.File.Exists(ownConfig) && System.IO.File.Exists(officialConfig)) {
-            //settings are saved with the assembly's name in them
+            //the config contains the assembly name
             var text = System.IO.File.ReadAllText(officialConfig);
             text = System.Text.RegularExpressions.Regex.Replace(text, $@", {officialName}(?=[""\]])", $", {PluginInterface.InternalName}");
             System.IO.File.WriteAllText(ownConfig, text);
@@ -311,9 +307,7 @@ public sealed class Plugin : IDalamudPlugin {
     }
 #endif
 
-    /// <summary>
-    /// Only when the plugin starts, so changing the number of days in the settings deletes nothing while it is being typed.
-    /// </summary>
+    //only runs on startup, so typing a number in the settings doesn't delete anything
     private async Task DeleteOldReplays() {
         if(!(Configuration.DeleteOldReplaysCC ?? false) || Configuration.DeleteReplaysAfterDaysCC < 1) return;
         try {
