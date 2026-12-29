@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Scoreboard: \"Include damage to shields\" adds the damage enemy shields absorbed. Off by default, with the other options under Advanced. Only for matches recorded from this version on.",
+  "Changelog": "* Timeline: new Amplifications filter for Expedient, Embolden, Saber Dance, Dance of the Dawn and Star Prism, with the allies who got them. Older matches only have Expedient.\n* Timeline: Bomb Cores are now part of Arena Events.",
   "Tags": [
     "pvp",
     "statistics"
