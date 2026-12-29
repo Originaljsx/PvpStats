@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* If you share matches with ccstats, your ranked matches from Season 12 on are now uploaded too.",
+  "Changelog": "* Replay: whoever is casting Standard-issue Elixir has its icon over their head, from the start of the cast. Only for matches recorded from this version on.",
   "Tags": [
     "pvp",
     "statistics"
