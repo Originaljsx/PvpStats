@@ -29,7 +29,7 @@ If you already use the official plugin, your match history and settings are copi
 ## Replays
 Open a Crystalline Conflict match and go to the **Replay** tab. It shows all ten players on the map with their HP, MP and limit gauge, along with the crystal, medicine kits and arena events. Buffs like Guard and any crowd control show as icons with the seconds left.
 
-Scroll to zoom, drag to move the map, and click a player to select them. In the **Timeline** tab, clicking a time opens the replay at that moment.
+**2D** shows the real arena from above and **Simple 2D** the game's map. Scroll to zoom, drag to move, and click a player to select them. In the **Timeline** tab, clicking a time opens the replay at that moment.
 
 Matches only have a replay if you played them with this plugin installed. Replays are about 150 KB each. To turn recording off, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**. There is also an option to delete old replays, off by default.
 

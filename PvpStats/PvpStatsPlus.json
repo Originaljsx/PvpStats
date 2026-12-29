@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: shows who took each pile of gold on the Clockwork Castletown.\n* Replay: icon for the paladin's Guardian on the ally it was used on.\n* Both need a match recorded with this version.",
+  "Changelog": "* Replay: the 2D view shows the real arena from above. Pick Simple 2D to go back to the map.\n* Replay: starts zoomed in, with the two spawns at the edges.\n* Replay: hover over a buff or debuff in the player list to see what it does.\n* The download is about 6 MB bigger because of the arena pictures.",
   "Tags": [
     "pvp",
     "statistics"

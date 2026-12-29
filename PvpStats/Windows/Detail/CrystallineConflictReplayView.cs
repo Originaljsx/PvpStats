@@ -8,6 +8,7 @@ using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 
@@ -16,6 +17,9 @@ namespace PvpStats.Windows.Detail;
 //"Replay" tab of the match details. top-down playback on the game's map
 internal class CrystallineConflictReplayView {
     private const float MapTextureSize = 2048f;
+    //images/arenas. yalms along each side
+    private const float ArenaImageYalms = 256f;
+    private static readonly string[] ViewLabels = ["2D", "Simple 2D"];
     private static readonly string[] SpeedLabels = ["0.5x", "1x", "2x", "4x", "8x"];
     private static readonly float[] Speeds = [0.5f, 1f, 2f, 4f, 8f];
 
@@ -71,6 +75,8 @@ internal class CrystallineConflictReplayView {
     private readonly uint _guardHalvedIcon;
     //status id -> icon
     private readonly Dictionary<uint, uint> _statusIcons = [];
+    //icon -> tooltip
+    private readonly Dictionary<uint, string> _iconTips = [];
     private readonly bool _hasStatuses;
     private readonly CrystallineConflictTeamName _leftTeam;
     private readonly CrystallineConflictTeamName _rightTeam;
@@ -78,14 +84,17 @@ internal class CrystallineConflictReplayView {
     private readonly float _begin;
     private readonly float _end;
 
-    //bounds of all recorded positions, including the spawn rooms
+    //bounds of all recorded positions. the spawns are at the ends
     private readonly Vector2 _arenaMin;
     private readonly Vector2 _arenaMax;
     private readonly string? _mapPath;
     private readonly float _mapScale = 1f;
     private readonly Vector2 _mapOffset;
+    private readonly string? _arenaImage;
+    private readonly Vector2 _arenaMiddle;
 
-    //_centre is a world position, zoom is relative to fitting the whole arena
+    //_centre is a world position, null until they move or zoom. zoom is relative to fitting everywhere the players went
+    private Vector2? _picked;
     private Vector2 _centre;
     private float _zoom = 1f;
     private bool _dragged;
@@ -198,7 +207,11 @@ internal class CrystallineConflictReplayView {
             if(_winds.Count == 0 || feather.Start > _winds[^1] + 30f) _winds.Add(feather.Start);
             FindCatch(feather);
         }
-        uint StatusIcon(uint id) => _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id)?.Icon ?? 0;
+        uint StatusIcon(uint id) {
+            if(_plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id) is not { } status) return 0;
+            _iconTips[status.Icon] = $"{status.Name.ExtractText()}: {status.Description.ExtractText()}";
+            return status.Icon;
+        }
         _windIcon = StatusIcon(ArenaEventData.BlackfeatherBoost);
         _miniIcon = StatusIcon(ArenaEventData.Mini);
         _heatWaveIcon = StatusIcon(ArenaEventData.HeatWave);
@@ -208,8 +221,13 @@ internal class CrystallineConflictReplayView {
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
+        _iconTips[_kitIcon] = "Standard-issue Elixir: Restores HP and MP to maximum when the cast finishes.";
         var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
         var arena = MatchHelper.GetArena(match.TerritoryId);
+        if(arena != null) {
+            _arenaImage = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "arenas", $"{arena}.jpg");
+            _arenaMiddle = arena is CrystallineConflictMap.BaysideBattleground or CrystallineConflictMap.ArcheiaHarmonias ? new(100) : Vector2.Zero;
+        }
         //custom matches can disable kits
         bool kitsOff = match.MatchType == CrystallineConflictMatchType.Custom && pickups.Count == 0;
         if(_hasKits && !kitsOff && arena != null && MedicineKitData.Spots.TryGetValue(arena.Value, out var spots)) {
@@ -235,9 +253,8 @@ internal class CrystallineConflictReplayView {
             min = new(-100);
             max = new(100);
         }
-        _arenaMin = min - new Vector2(22);
-        _arenaMax = max + new Vector2(22);
-        _centre = (_arenaMin + _arenaMax) / 2f;
+        _arenaMin = min;
+        _arenaMax = max;
 
         var map = _plugin.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(match.TerritoryId)?.Map.ValueNullable;
         if(map != null) {
@@ -383,12 +400,20 @@ internal class CrystallineConflictReplayView {
         ImGui.Checkbox("Follow", ref _follow);
         ImGuiHelper.WrappedTooltip("Keep the selected player in the middle. Click a player on the map or in the list to select them.");
         ImGui.SameLine();
+        ImGui.SetNextItemWidth(100f * ImGuiHelpers.GlobalScale);
+        int view = _plugin.Configuration.SimpleReplayMapCC ? 1 : 0;
+        if(ImGui.Combo("##replayView", ref view, ViewLabels, ViewLabels.Length)) {
+            _plugin.Configuration.SimpleReplayMapCC = view == 1;
+            _plugin.Configuration.Save();
+        }
+        ImGuiHelper.WrappedTooltip("2D shows the arena from above. Simple 2D shows the game's map.");
+        ImGui.SameLine();
         if(ImGui.Button("Reset view")) {
-            _centre = (_arenaMin + _arenaMax) / 2f;
+            _picked = null;
             _zoom = 1f;
             _follow = false;
         }
-        ImGuiHelper.WrappedTooltip("Scroll to zoom, drag to move the map.");
+        ImGuiHelper.WrappedTooltip("Scroll to zoom, drag to move.");
         var lastKnockout = _knockouts.LastOrDefault(x => x.Time <= _time && _time - x.Time < 6f);
         if(lastKnockout.Text != null) {
             ImGui.SameLine();
@@ -435,26 +460,29 @@ internal class CrystallineConflictReplayView {
         bool active = ImGui.IsItemActive();
         var io = ImGui.GetIO();
 
-        //fit the arena, then apply the zoom
-        var world = _arenaMax - _arenaMin;
-        float fit = MathF.Min(size.X / world.X, size.Y / world.Y);
+        //fit the players between the edges and below the gauge, then apply the zoom
+        float scale = ImGuiHelpers.GlobalScale;
+        float edge = 24f * scale, above = 84f * scale, below = 34f * scale;
+        var world = Vector2.Max(_arenaMax - _arenaMin, Vector2.One);
+        float fit = MathF.Min(MathF.Max(50f, size.X - 2f * edge) / world.X, MathF.Max(50f, size.Y - above - below) / world.Y);
         float zoom = fit * _zoom;
+        _centre = _picked ?? (_arenaMin + _arenaMax) / 2f - new Vector2(0, (above - below) / 2f / fit);
 
         if(_follow && _selected != null && StateOf(_selected) is { } followed) {
-            _centre = Vector2.Lerp(_centre, followed.Position, 0.2f);
+            _picked = _centre = Vector2.Lerp(_centre, followed.Position, 0.2f);
         }
         if(hovered && io.MouseWheel != 0) {
             //zoom towards the cursor
             Vector2 cursorWorld = _centre + (io.MousePos - origin - size / 2f) / zoom;
             _zoom = Math.Clamp(_zoom * MathF.Pow(1.2f, io.MouseWheel), 0.5f, 12f);
             zoom = fit * _zoom;
-            _centre = cursorWorld - (io.MousePos - origin - size / 2f) / zoom;
+            _picked = _centre = cursorWorld - (io.MousePos - origin - size / 2f) / zoom;
         }
         if(ImGui.IsItemActivated()) _dragged = false;
         if(active && io.MouseDelta != Vector2.Zero) {
             if(io.MouseDragMaxDistanceSqr[0] > 9f) _dragged = true;
             if(_dragged) {
-                _centre -= io.MouseDelta / zoom;
+                _picked = _centre -= io.MouseDelta / zoom;
                 _follow = false;
             }
         }
@@ -464,7 +492,11 @@ internal class CrystallineConflictReplayView {
         drawList.PushClipRect(origin, origin + size, true);
         drawList.AddRectFilled(origin, origin + size, 0xFF14110F);
 
-        if(_mapPath != null) {
+        var image = _arenaImage == null || _plugin.Configuration.SimpleReplayMapCC ? null : _plugin.TextureProvider.GetFromFile(_arenaImage).GetWrapOrDefault();
+        if(image != null) {
+            var half = new Vector2(ArenaImageYalms / 2f);
+            drawList.AddImage(image.Handle, ToScreen(_arenaMiddle - half), ToScreen(_arenaMiddle + half));
+        } else if(_mapPath != null) {
             //visible part of the map texture
             Vector2 worldMin = _centre - size / 2f / zoom;
             Vector2 worldMax = _centre + size / 2f / zoom;
@@ -989,6 +1021,7 @@ internal class CrystallineConflictReplayView {
             if(ImGui.InvisibleButton($"##roster{track.Alias.FullName}", new(width, rowHeight))) {
                 _selected = _selected == track ? null : track;
             }
+            bool hovered = ImGui.IsItemHovered();
             var teamColor = track.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam;
             var background = teamColor;
             background.W = dead ? 0.12f : 0.3f;
@@ -1031,6 +1064,17 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(new(left, gaugeTop), new(left + (right - left) * kept, gaugeTop + 2f), LimitGaugeColor(kept));
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
+            var mouse = ImGui.GetIO().MousePos;
+            if(hovered && mouse.Y <= origin.Y + iconHeight + 3f) {
+                float x = iconsLeft;
+                foreach(var (statusIcon, aspect, seconds) in icons) {
+                    float next = x + aspect * iconHeight + 1f;
+                    if(mouse.X >= x && mouse.X < next && _iconTips.TryGetValue(statusIcon, out string? tip)) {
+                        ImGuiHelper.WrappedTooltip($"{tip} {Math.Max(1, (int)MathF.Ceiling(seconds - 0.05f))}s left.");
+                    }
+                    x = next;
+                }
+            }
         }
     }
 }
