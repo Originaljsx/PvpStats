@@ -36,6 +36,7 @@ internal static class WebsiteDetails {
                 given = Whole(shield.Given),
                 effective = Whole(shield.Effective),
                 absorbed = Whole(shield.Absorbed),
+                blocked = shield.Blocked is { } blocked ? Whole(blocked) : (int?)null,
                 statuses = shield.Statuses.ToDictionary(x => x.Key.ToString(), x => new[] { Whole(x.Value.Given), Whole(x.Value.Effective), x.Value.Applications }),
             },
             mitigation = mitigation == null ? null : new { total = Whole(mitigation.Mitigated), statuses = Rounded(mitigation.Statuses) },

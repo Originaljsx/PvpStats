@@ -50,6 +50,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
     //p4 = ???
     //barriers
     private readonly ShieldTracker _shieldTracker;
+    private readonly ShieldHits _shieldHits = new();
     //entity id -> alias, as players can leave the object table
     private Dictionary<uint, string> _playerAliases = [];
     private DateTime _lastShieldUpdate = DateTime.UtcNow;
@@ -131,6 +132,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
             OnAbsorbed = (target, giver, statusId, amount) => {
                 if(GetShieldAnalytics(target) is { } targetAnalytics) targetAnalytics.Absorbed += amount;
                 AddAbsorbedMitigation(target, amount);
+                //less than nothing is taking back what was not absorbed after all
+                uint attacker = amount < 0 ? _shieldHits.LastAttacker(target) : _shieldHits.Attacker(target, DateTime.UtcNow);
+                if(attacker != 0 && GetShieldAnalytics(attacker) is { } attackerAnalytics) attackerAnalytics.Blocked = (attackerAnalytics.Blocked ?? 0) + amount;
                 if(giver == 0) return;
                 if(GetShieldAnalytics(giver) is { } analytics) analytics.Effective += amount;
                 if(GetShieldStatus(giver, statusId) is { } status) status.Effective += amount;
@@ -242,6 +246,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             _lastEventTimer = -1f;
             _scoreboardPayloadReceived = false;
             _shieldTracker.Reset();
+            _shieldHits.Reset();
             _playerAliases = [];
             _gatesOpen = false;
             _replayRecorder = (_plugin.Configuration.EnableReplayCC ?? true) ? new(DateTime.UtcNow) : null;
@@ -474,6 +479,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 var targetSnapshot = new BattleCharaSnapshot(target as IBattleChara);
                 uint targetDamage = 0;
                 uint plainDamage = 0;
+                bool wasHit = false;
                 int nullifiedHits = 0;
                 uint controlStatus = 0;
                 uint vulnerabilityStatus = 0;
@@ -551,6 +557,8 @@ internal class CrystallineConflictMatchManager : IDisposable {
                             } else {
                                 actionAnalytics.Damage += amount;
                                 targetDamage += amount;
+                                //one that an invulnerability nullified does not reach the shield
+                                wasHit |= !MitigationData.IsNullified(actionEffect.Param0, amount);
                                 if(MitigationData.IsNullified(actionEffect.Param0, amount)) {
                                     nullifiedHits++;
                                 } else if(MitigationData.IsPlainHit(actionEffect.Param0, amount)) {
@@ -616,6 +624,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
                     }
                 }
 
+                if(wasHit && target is IPlayerCharacter && target.EntityId != actor.EntityId) {
+                    _shieldHits.Add(target.EntityId, ResolvePlayerSource(actor.EntityId), targetDamage, now);
+                }
                 if(targetDamage > 0 && target is IPlayerCharacter && target.EntityId != actor.EntityId) {
                     AddMitigation(actor, isPet, (IBattleChara)target, targetDamage);
                     AddAmplification(actor, isPet, (IBattleChara)target, targetDamage);
@@ -741,6 +752,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 Plugin.Log2.Debug($"{source?.Name} to {target?.Name} {effect} {status.Name} {amount}");
             }
 
+            if(enum1 == 0x3 && target is IPlayerCharacter) {
+                _shieldHits.Add(target.EntityId, ResolvePlayerSource(sourceEntityId), (uint)Math.Max(0, amount), DateTime.UtcNow);
+            }
             if(enum1 == 0x3 && amount > 0 && target != null) {
                 _lastDamageTick = (target.EntityId, DateTime.UtcNow, amount);
             }
@@ -1097,7 +1111,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             return null;
         }
         if(!shields.TryGetValue(alias, out var analytics)) {
-            analytics = new();
+            analytics = new() { Blocked = 0 };
             shields[alias] = analytics;
         }
         return analytics;
@@ -1609,6 +1623,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
             }
             UpdateTickReductions(pc);
             //shields cast while waiting at the gates count too, like everything else in action analytics
+            _shieldHits.Update(pc.EntityId, pc.CurrentHp, now);
             _shieldTracker.Update(pc.EntityId, pc.MaxHp, pc.CurrentHp, pc.ShieldPercentage, statuses, delta, !completed);
         }
     }
