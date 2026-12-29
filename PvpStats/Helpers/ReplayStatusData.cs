@@ -23,7 +23,6 @@ public static class ReplayStatusData {
         (3248, null), //Resilience, from Purify
         (1343, null), //Stun
         (1347, null), //Silence
-        (1348, null), //Sleep
         (3219, null), //Deep Freeze
         (3085, null), //Miracle of Nature
         (3023, null), //Hysteria
