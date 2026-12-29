@@ -653,10 +653,11 @@ internal class CrystallineConflictReplayView {
         }
 
         foreach(var marker in _markers) {
-            if(marker.Kind == ReplayMarkerKind.Flip && _time < marker.Start && _time >= marker.Start - ArenaEventData.TrickFloorPurpleSeconds) {
-                //about to flip
+            float purple = marker.Triggered ?? marker.Start - ArenaEventData.TrickFloorPurpleSeconds;
+            if(marker.Kind == ReplayMarkerKind.Flip && _time < marker.Start && _time >= Math.Min(purple, marker.SteppedOn ?? purple)) {
+                //stepped on, then about to flip
                 Vector2 middle = toScreen(new(marker.X, marker.Z)), corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
-                drawList.AddRectFilled(middle - corner, middle + corner, 0xB0E030A0);
+                drawList.AddRectFilled(middle - corner, middle + corner, _time >= purple ? 0xB0E030A0 : 0x5030C0E8);
             }
             if(_time < marker.Start || marker.Kind == ReplayMarkerKind.LimitCircle) continue;
             if(marker.Kind == ReplayMarkerKind.Cast) {
@@ -722,7 +723,7 @@ internal class CrystallineConflictReplayView {
                     Vector2 corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
                     drawList.AddRect(point - corner, point + corner, 0x70C8E0E8, 0, ImDrawFlags.None, 1.5f);
                     if(canvasHovered && MathF.Abs(mouse.X - point.X) <= corner.X && MathF.Abs(mouse.Y - point.Y) <= corner.Y) {
-                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.");
+                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is yellow once stepped on, purple when it is about to flip, and red when it flips.");
                     }
                     break;
                 }

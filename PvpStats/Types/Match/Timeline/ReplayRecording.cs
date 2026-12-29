@@ -57,6 +57,9 @@ public class ReplayMarker {
     /// <summary>Seconds since <see cref="ReplayRecording.Start"/> it was first and last seen. For a cast, when it starts and lands.</summary>
     public float Start { get; set; }
     public float End { get; set; }
+    /// <summary>For a trick floor's flip: when someone stepped on the mat, and when it was set off. Null if not known.</summary>
+    public float? SteppedOn { get; set; }
+    public float? Triggered { get; set; }
     /// <summary>Where it first was.</summary>
     public float X { get; set; }
     public float Z { get; set; }
