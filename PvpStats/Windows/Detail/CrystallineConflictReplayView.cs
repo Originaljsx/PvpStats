@@ -556,7 +556,7 @@ internal class CrystallineConflictReplayView {
             }
             if(_showNames || marked) {
                 string name = dead ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
-                float fontSize = 7f * ImGuiHelpers.GlobalScale;
+                float fontSize = NameFontSize * ImGuiHelpers.GlobalScale;
                 var textSize = ImGui.CalcTextSize(name) * (fontSize / ImGui.GetFontSize());
                 Vector2 textPosition = point + new Vector2(-textSize.X / 2f, radius + 2f);
                 drawList.AddText(ImGui.GetFont(), fontSize, textPosition + new Vector2(1), 0xFF000000, name);
@@ -599,10 +599,11 @@ internal class CrystallineConflictReplayView {
         float small = Math.Clamp(zoom * 0.8f, 5f, 9f) * scale;
         float big = Math.Clamp(zoom * 1.2f, 8f, 13f) * scale;
         var mouse = ImGui.GetIO().MousePos;
-        void Label(Vector2 point, string text, uint color = 0xFFFFFFFF) {
-            var textSize = ImGui.CalcTextSize(text);
-            drawList.AddText(point - textSize / 2f + new Vector2(1), 0xFF000000, text);
-            drawList.AddText(point - textSize / 2f, color, text);
+        void Label(Vector2 point, string text, uint color = 0xFFFFFFFF, float? size = null) {
+            float fontSize = size ?? ImGui.GetFontSize();
+            var textSize = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
+            drawList.AddText(ImGui.GetFont(), fontSize, point - textSize / 2f + new Vector2(1), 0xFF000000, text);
+            drawList.AddText(ImGui.GetFont(), fontSize, point - textSize / 2f, color, text);
         }
         void Dot(Vector2 point, float r, uint fill, string? text, string tip) {
             drawList.AddCircleFilled(point, r, fill, 20);
@@ -690,7 +691,13 @@ internal class CrystallineConflictReplayView {
                 continue;
             }
             //already picked up
-            if(ArenaEventData.IsTaken(marker.Kind) && _time > marker.End - ArenaEventData.TakenSeconds) continue;
+            if(ArenaEventData.IsTaken(marker.Kind) && _time > marker.End - ArenaEventData.TakenSeconds) {
+                //show who took the gold for 5s
+                if(marker.Player != null && _time < marker.End - ArenaEventData.TakenSeconds + 5f && _tracks.FirstOrDefault(x => x.Alias.Equals(marker.Player)) is { } taker) {
+                    Label(toScreen(new(marker.X, marker.Z)), ShortName(taker.Alias), ImGui.GetColorU32(taker.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam), NameFontSize * ImGuiHelpers.GlobalScale);
+                }
+                continue;
+            }
             if(_time > marker.End + 0.3f) continue;
             var point = toScreen(MarkerPosition(marker));
             switch(marker.Kind) {
@@ -803,6 +810,7 @@ internal class CrystallineConflictReplayView {
         }
     }
 
+    private const float NameFontSize = 7f;
     //first name and last initial, for the map
     private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 
