@@ -9,9 +9,10 @@ using System.Linq;
 namespace PvpStats.Helpers;
 
 /// <summary>
-/// Reads limit gauges in Crystalline Conflict. The game only gives the exact number for
-/// yourself, but draws everyone's as a small bar in the two team lists. Reading it off
-/// those lists is an idea from SeitonSense (github.com/Tykku/SeitonSense, MIT).
+/// Reads limit gauges in Crystalline Conflict. The game's match data has everyone's in percent
+/// (thanks to mrblip). It also draws them as small bars in the two team lists, which are kept as
+/// a fallback for when that data stops matching. Reading it off those lists is an idea from
+/// SeitonSense (github.com/Tykku/SeitonSense, MIT).
 /// </summary>
 internal sealed unsafe class LimitGaugeReader {
     private static readonly string[] TeamLists = ["PvPMKSPartyList1", "PvPMKSPartyList3"];
@@ -31,9 +32,16 @@ internal sealed unsafe class LimitGaugeReader {
         return (byte)Math.Clamp(MathF.Round(controller->CurrentUnits * 100f / controller->BarUnits), 0, 100);
     }
 
-    public void Update(IGameGui gameGui, LimitGaugeTrack track, float time, IReadOnlyDictionary<string, IPlayerCharacter> players, string? localAlias) {
+    public void Update(IGameGui gameGui, LimitGaugeTrack track, float time, IReadOnlyDictionary<string, IPlayerCharacter> players, string? localAlias, IReadOnlyDictionary<string, byte> matchData) {
         byte? exact = localAlias != null ? ReadExact() : null;
         if(exact is { } own) track.AddExact(localAlias!, time, own);
+        foreach(var (alias, percent) in matchData) {
+            if(alias != localAlias) {
+                track.AddData(alias, time, percent);
+            } else if(exact is { } real) {
+                track.CheckData(percent, real);
+            }
+        }
 
         for(int list = 0; list < TeamLists.Length; list++) {
             var addon = (AtkUnitBase*)gameGui.GetAddonByName(TeamLists[list]).Address;
