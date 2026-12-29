@@ -1653,6 +1653,23 @@ internal class CrystallineConflictMatchManager : IDisposable {
         recorder.SeeCast(npc.GameObjectId, kind, npc.CastActionId, start, start + npc.TotalCastTime, npc.Position.X, npc.Position.Z);
     }
 
+    /// <summary>Everyone's limit gauge in percent, from the game's match data.</summary>
+    private static unsafe Dictionary<string, byte> ReadLimitGauges(Dictionary<string, IPlayerCharacter> players) {
+        Dictionary<string, byte> gauges = [];
+        var director = (CrystallineConflictContentDirector*)EventFramework.Instance()->GetInstanceContentDirector();
+        if(director == null || director->Players == null) return gauges;
+        for(int i = 0; i < 10; i++) {
+            var player = &director->Players[i];
+            if(player->EntityId == 0) continue;
+            foreach(var (alias, character) in players) {
+                if(character.EntityId != player->EntityId) continue;
+                gauges[alias] = player->LimitGauge;
+                break;
+            }
+        }
+        return gauges;
+    }
+
     private void RecordReplay(DateTime now) {
         var recorder = _replayRecorder;
         if(recorder == null || (_currentMatch?.IsCompleted ?? true)) {
@@ -1688,7 +1705,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         }
         recorder.EndSample(time);
         try {
-            recorder.SampleLimitGauges(_plugin.GameGui, time, players, localAlias);
+            recorder.SampleLimitGauges(_plugin.GameGui, time, players, localAlias, ReadLimitGauges(players));
         } catch(Exception e) {
             Plugin.Log2.Error(e, "Error in reading limit gauges");
         }
