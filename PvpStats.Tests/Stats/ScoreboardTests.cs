@@ -91,7 +91,7 @@ public class ScoreboardTests {
         }
     }
 
-    [Fact(Skip = "Known bug: a team with no kills and no assists divides by zero, so K+A share is NaN. Every other column gives 0.")]
+    [Fact]
     public void The_share_of_no_kills_and_assists_is_zero() {
         Assert.Equal(0, new CCScoreboardDouble(Tally(0, 1, 0, 100), Tally(0, 5, 0, 500)).KillsAndAssists);
     }
@@ -151,7 +151,7 @@ public class ActionAnalyticsTests {
         Assert.Equal((30_000, 1, 1), (targeted.PlayerAnalytics[enemy].Damage, targeted.Casts, targeted.Targets));
     }
 
-    [Fact(Skip = "Known bug: the per-target breakdown looks statuses up without their offset, so it misses the damage over time in Meteodrive that the set's total includes.")]
+    [Fact]
     public void The_targets_of_a_set_add_up_to_its_total() {
         string player = SampleMatch.Name(0), enemy = SampleMatch.Name(5);
         CrystallineConflictMatchTimeline timeline = new() {
@@ -178,7 +178,7 @@ public class PlayerTests {
         Assert.True(alias.Equals("sarah montcroix siren"));
     }
 
-    [Fact(Skip = "Known bug: names are equal whatever their case, but hash by case, so lookups by name can miss.")]
+    [Fact]
     public void Equal_names_have_equal_hashes() {
         PlayerAlias a = new("Sarah Montcroix", "Siren"), b = new("SARAH MONTCROIX", "Siren");
         Assert.True(a == b);
