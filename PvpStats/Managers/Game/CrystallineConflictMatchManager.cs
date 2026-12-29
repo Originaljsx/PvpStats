@@ -440,10 +440,11 @@ internal class CrystallineConflictMatchManager : IDisposable {
                 };
                 //the first packet is only the animation: the circle is there from the second, about 1s later for the sage and scholar and 2s for the pictomancer
                 //moving Mesotes just as it runs out does nothing: its status is already gone by then
-                bool tooLate = actionId == (uint)LimitBreak.Mesotes2 && !((IPlayerCharacter)actor).StatusList.Any(x => x.StatusId == LimitCircleData.Circles[actionId].Status);
-                if(!isPet && !tooLate && effectHeader->AnimationVariation != 0 && LimitCircleData.Circles.ContainsKey(actionId) && _replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true)) {
+                bool tooLate = actionId == (uint)LimitBreak.Mesotes2 && !((IPlayerCharacter)actor).StatusList.Any(x => x.StatusId == PersistentAreaEffectData.Circles[actionId].Status);
+                if(!isPet && !tooLate && effectHeader->AnimationVariation != 0 && PersistentAreaEffectData.Circles.ContainsKey(actionId) && _replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true)) {
                     //the pictomancer's, Seraph and the turret have a position too: they can have moved on since they used it
-                    var position = targetPos != null ? *targetPos : actor.Position;
+                    //Doton's packet has none: it is always under the ninja
+                    var position = targetPos != null && actionId != PersistentAreaEffectData.Doton ? *targetPos : actor.Position;
                     recorder.AddLimitCircle(actorAlias, actionId, (float)(now - recorder.Start).TotalSeconds, position.X, position.Z);
                     Plugin.Log2.Debug($"ground circle: {spell.Name} {actionId} at {position} caster: {actor.Position} variation: {effectHeader->AnimationVariation}");
                 }
@@ -1653,6 +1654,23 @@ internal class CrystallineConflictMatchManager : IDisposable {
         recorder.SeeCast(npc.GameObjectId, kind, npc.CastActionId, start, start + npc.TotalCastTime, npc.Position.X, npc.Position.Z);
     }
 
+    /// <summary>Everyone's limit gauge in percent, from the game's match data.</summary>
+    private static unsafe Dictionary<string, byte> ReadLimitGauges(Dictionary<string, IPlayerCharacter> players) {
+        Dictionary<string, byte> gauges = [];
+        var director = (CrystallineConflictContentDirector*)EventFramework.Instance()->GetInstanceContentDirector();
+        if(director == null || director->Players == null) return gauges;
+        for(int i = 0; i < 10; i++) {
+            var player = &director->Players[i];
+            if(player->EntityId == 0) continue;
+            foreach(var (alias, character) in players) {
+                if(character.EntityId != player->EntityId) continue;
+                gauges[alias] = player->LimitGauge;
+                break;
+            }
+        }
+        return gauges;
+    }
+
     private void RecordReplay(DateTime now) {
         var recorder = _replayRecorder;
         if(recorder == null || (_currentMatch?.IsCompleted ?? true)) {
@@ -1688,7 +1706,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
         }
         recorder.EndSample(time);
         try {
-            recorder.SampleLimitGauges(_plugin.GameGui, time, players, localAlias);
+            recorder.SampleLimitGauges(_plugin.GameGui, time, players, localAlias, ReadLimitGauges(players));
         } catch(Exception e) {
             Plugin.Log2.Error(e, "Error in reading limit gauges");
         }
