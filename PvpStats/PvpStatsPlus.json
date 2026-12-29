@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the crystal, the Castletown robots and the Red Sands creatures are shown as their game models in the 2D view.\n* Replay: buff and debuff icons are above the HP bar and 20% bigger.",
+  "Changelog": "* Replay: the crystal has its closed shape and bright blue glow, like in a match.\n* Replay: buff and debuff icons over players are 20% bigger again.",
   "Tags": [
     "pvp",
     "statistics"

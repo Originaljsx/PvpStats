@@ -21,7 +21,7 @@ internal class CrystallineConflictReplayView {
     private const float ArenaImageYalms = 256f;
     //images/models, from above and facing south. width of the picture and longest side of the model in yalms
     private static readonly Dictionary<string, (float Width, float Longest)> Models = new() {
-        ["crystal"] = (6.8f, 8.31f),
+        ["crystal"] = (4.2f, 8.34f),
         ["yojimbo"] = (6.2f, 6.14f),
         ["onmyoji"] = (4.4f, 6.27f),
         ["antlion"] = (13.2f, 13f),
@@ -542,7 +542,7 @@ internal class CrystallineConflictReplayView {
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
-        float iconHeight = Math.Clamp(radius * 0.96f, 12f * ImGuiHelpers.GlobalScale, 17f * ImGuiHelpers.GlobalScale);
+        float iconHeight = Math.Clamp(radius * 1.152f, 14.4f * ImGuiHelpers.GlobalScale, 20.4f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
         //draw the selected player on top
