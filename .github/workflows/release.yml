@@ -1,0 +1,108 @@
+name: Build and release
+
+# Builds every push to dev and claude/** branches.
+# On dev, a version in PvpStats.csproj that has no release yet is published as a pre-release.
+# After that, repo.json is updated and pushed, which is what offers the update to players.
+# To release: change the version in PvpStats/PvpStats.csproj and the changelog in PvpStats/PvpStatsPlus.json.
+# Leave repo.json alone.
+
+on:
+  push:
+    branches: [dev, 'claude/**']
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test only: make a draft release that players never see'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Decide what to do
+        id: plan
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' PvpStats/PvpStats.csproj)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "::error::Unexpected version '$version'"; exit 1; }
+          offered=$(jq -r '.[0].AssemblyVersion' repo.json)
+          tag="dev-$version"
+          release=false; offer=false; draft=false
+          if [ "$EVENT" = workflow_dispatch ] && [ "$TEST" = true ]; then
+            draft=true
+          elif [ "$GITHUB_REF" = refs/heads/dev ]; then
+            found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id")
+            [ -n "$found" ] || release=true
+            newest=$(printf '%s\n' "$offered" "$version" | sort -V | tail -n 1)
+            if [ "$offered" != "$version" ] && [ "$newest" = "$version" ]; then offer=true; fi
+          fi
+          printf '%s\n' "version=$version" "tag=$tag" "release=$release" "offer=$offer" "draft=$draft" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          TEST: ${{ inputs.test }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Get Dalamud
+        run: |
+          mkdir -p ~/.xlcore/dalamud/Hooks/dev
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dalamud.zip" https://goatcorp.github.io/dalamud-distrib/latest.zip
+          unzip -q "$RUNNER_TEMP/dalamud.zip" -d ~/.xlcore/dalamud/Hooks/dev
+
+      - name: Build
+        run: dotnet build PvpStats/PvpStats.csproj -c Release
+
+      - name: Check the package
+        run: |
+          zip=PvpStats/bin/Release/PvpStatsPlus/latest.zip
+          built=$(unzip -p "$zip" PvpStatsPlus.json | jq -r .AssemblyVersion)
+          size=$(stat -c %s "$zip")
+          echo "Version $built, $size bytes"
+          [ "$built" = "${{ steps.plan.outputs.version }}" ] || { echo "::error::The package says $built"; exit 1; }
+          # About 1.3 MB is normal. Around 63 MB means an old build got packed in.
+          [ "$size" -lt 10000000 ] || { echo "::error::The package is too big"; exit 1; }
+          jq -r '.Changelog // ""' PvpStats/PvpStatsPlus.json > "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PvpStatsPlus
+          path: PvpStats/bin/Release/PvpStatsPlus/latest.zip
+          retention-days: 7
+
+      - name: Test release (draft)
+        if: steps.plan.outputs.draft == 'true'
+        run: >
+          gh release create "test-$GITHUB_RUN_ID" PvpStats/bin/Release/PvpStatsPlus/latest.zip
+          --draft --prerelease --target "$GITHUB_SHA" --title "Test build ${{ steps.plan.outputs.version }}"
+          --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Publish the release
+        if: steps.plan.outputs.release == 'true'
+        run: >
+          gh release create "${{ steps.plan.outputs.tag }}" PvpStats/bin/Release/PvpStatsPlus/latest.zip
+          --prerelease --target "$GITHUB_SHA" --title "${{ steps.plan.outputs.tag }}"
+          --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Offer the update to players
+        if: steps.plan.outputs.offer == 'true'
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o /dev/null "https://github.com/$GITHUB_REPOSITORY/releases/download/${{ steps.plan.outputs.tag }}/latest.zip"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 .github/scripts/update_repo_json.py "${{ steps.plan.outputs.version }}"
+          git commit -m "Offer ${{ steps.plan.outputs.version }} to players" repo.json
+          git pull --rebase origin dev
+          git push origin HEAD:dev
