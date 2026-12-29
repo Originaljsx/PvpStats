@@ -34,7 +34,7 @@ Scroll to zoom, drag to move the map, and click a player to select them. In the 
 Only matches you play with this plugin installed have a replay. Each one takes up about 150 KB. To stop recording them, untick **Crystalline Conflict Replay Recording** in Settings > **Performance**.
 
 ## Sharing to ccstats
-Sharing is off unless you turn it on, and only covers ranked Crystalline Conflict matches from Season 19 on.
+Sharing is off unless you turn it on, and only covers ranked Crystalline Conflict matches from Season 12 on.
 
 1. In Settings > **Website**, tick **Share my ranked Crystalline Conflict matches**.
 2. Copy the link it gives you into your Lodestone profile and save the profile.
