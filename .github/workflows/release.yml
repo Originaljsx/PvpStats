@@ -1,10 +1,7 @@
 name: Build and release
 
-# Tests and builds every push to dev and claude/** branches. Nothing is released if a test fails.
-# On dev, a version in PvpStats.csproj that has no release yet is published as a pre-release.
-# After that, repo.json is updated and pushed, which is what offers the update to players.
-# To release: change the version in PvpStats/PvpStats.csproj and the changelog in PvpStats/PvpStatsPlus.json.
-# Leave repo.json alone.
+# To release, bump the version in PvpStats/PvpStats.csproj, update the changelog in PvpStats/PvpStatsPlus.json
+# and push to dev. This publishes a pre-release, then updates repo.json so players get it. Don't edit repo.json by hand.
 
 on:
   push:
@@ -75,7 +72,7 @@ jobs:
           size=$(stat -c %s "$zip")
           echo "Version $built, $size bytes"
           [ "$built" = "${{ steps.plan.outputs.version }}" ] || { echo "::error::The package says $built"; exit 1; }
-          # About 1.3 MB is normal. Around 63 MB means an old build got packed in.
+          # Should be ~1.3 MB. ~63 MB means an old build got packed in.
           [ "$size" -lt 10000000 ] || { echo "::error::The package is too big"; exit 1; }
           jq -r '.Changelog // ""' PvpStats/PvpStatsPlus.json > "$RUNNER_TEMP/notes.md"
 

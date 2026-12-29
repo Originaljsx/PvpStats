@@ -11,7 +11,7 @@ using Xunit;
 
 namespace PvpStats.Tests.Website;
 
-/// <summary>The calls to the website, answered by a small server on this PC.</summary>
+//runs WebsiteClient against a local HttpListener
 public sealed class WebsiteClientTests : IDisposable {
     private readonly HttpListener _server = new();
     private readonly WebsiteClient _client;
@@ -54,7 +54,7 @@ public sealed class WebsiteClientTests : IDisposable {
         var (method, path, authorization, body) = Assert.Single(_asked);
         Assert.Equal(("POST", "/api/v1/matches", "Bearer secret"), (method, path, authorization));
         var match = Assert.Single(JsonDocument.Parse(body).RootElement.GetProperty("matches").EnumerateArray());
-        //not turned into astra
+        //key casing is preserved
         Assert.Equal(100, match.GetProperty("progress").GetProperty("Astra").GetDouble());
         Assert.Equal(JsonSerializer.Serialize(sample), match.GetRawText());
     }

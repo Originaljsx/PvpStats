@@ -3,8 +3,8 @@
 	<PropertyGroup>
 		<Authors>SaMo</Authors>
 		<Company></Company>
-		<Version>2.8.0.39</Version>
-		<!-- A fork: its own name, so it installs next to the official plugin and keeps its own database. -->
+		<Version>2.8.0.41</Version>
+		<!-- separate name so it can be installed next to the official plugin -->
 		<AssemblyName>PvpStatsPlus</AssemblyName>
 		<RootNamespace>PvpStats</RootNamespace>
 		<Description>Pvp Stats</Description>

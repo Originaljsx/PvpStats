@@ -157,13 +157,12 @@ internal class StorageService {
         await WriteToDatabase(() => GetCCTimelines().Update(timeline));
     }
 
-    /// <summary>Remove the replays from these timelines, leaving the rest of each as it is.</summary>
-    /// <returns>How many had one.</returns>
+    //returns the number of replays deleted
     internal async Task<int> DeleteCCReplays(IEnumerable<ObjectId> timelineIds) {
         const string field = nameof(CrystallineConflictMatchTimeline.Replay);
         int deleted = 0;
         await WriteToDatabase(() => {
-            //as plain documents, so nothing else in them can change
+            //raw documents, so the rest of the timeline isn't touched
             var timelines = Database.GetCollection(CCTimelineTable);
             foreach(var id in timelineIds) {
                 var timeline = timelines.FindById(id);

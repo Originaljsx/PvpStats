@@ -12,19 +12,16 @@ using System.Text.Json;
 
 namespace PvpStats.Services.Website;
 
-/// <summary>
-/// What the plugin adds to a match beyond the game's scoreboard, as the website
-/// takes it: the Advanced columns per player, and the 2D replay.
-/// </summary>
+//the Advanced columns and the 2D replay, in the website's format
 internal static class WebsiteDetails {
-    //samples closer together than this are left out: the replay moves smoothly between the rest
+    //min time between samples in 0.1s, the website interpolates
     private const int ReplayStep = 4;
     private const float JumpDistance = 30f;
 
-    /// <summary>One player's Advanced columns with where they came from, or null when none were recorded.</summary>
+    //null if nothing was recorded
     public static object? Advanced(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, PlayerAlias player) {
         if(timeline == null || match.Flags.HasFlag(CCValidationFlag.InvalidDirector)) return null;
-        //these go by fixed values per status, which a game patch can change
+        //based on fixed values per status, which can change in a patch
         bool validated = !match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion);
         var shield = validated ? timeline.PlayerShieldAnalytics?.GetValueOrDefault(player) ?? (timeline.PlayerShieldAnalytics != null ? new() : null) : null;
         var mitigation = validated ? timeline.PlayerMitigationAnalytics?.GetValueOrDefault(player) ?? (timeline.PlayerMitigationAnalytics != null ? new() : null) : null;
@@ -50,13 +47,9 @@ internal static class WebsiteDetails {
         };
     }
 
-    /// <summary>
-    /// The replay as compressed JSON, or null when there is none. Everything is
-    /// whole numbers, and series hold the change from one to the next, which
-    /// packs a match into about a fifth of what it takes here. Times are tenths
-    /// of a second since recording began, positions tenths of a yalm.
-    /// </summary>
-    /// <param name="players">In the order they are sent, which is how the replay refers to them.</param>
+    //gzipped JSON, null if there's no replay
+    //all integers and delta encoded, which makes it about 5x smaller. times are in 0.1s from the start of the recording, positions in 0.1 yalm
+    //players are referred to by their index in the players list
     public static byte[]? Replay(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, IReadOnlyList<PlayerAlias> players) {
         if(timeline?.Replay is not { } replay || match.MatchStartTime == null || match.MatchEndTime == null
             || match.Flags.HasFlag(CCValidationFlag.InvalidDirector)) return null;
@@ -66,7 +59,7 @@ internal static class WebsiteDetails {
         List<object> tracks = [];
         foreach(var (alias, data) in replay.Players) {
             int index = IndexOf(alias);
-            //anyone who is not in the match was only passing by before it began
+            //seen before the match started, but not in it
             if(index < 0) continue;
             var samples = Thin(ReplayCodec.ReadPlayer(data));
             if(samples.Count == 0) continue;
@@ -105,19 +98,22 @@ internal static class WebsiteDetails {
                 .Select(x => new[] { Time(x.Timestamp), IndexOf(x.Victim is { } victim ? victim.FullName : null), IndexOf(x.CreditedKiller is { } killer ? killer.FullName : null) }).Where(x => x[1] >= 0).ToArray(),
             kits = replay.Pickups?.OrderBy(x => x.Time).Select(x => new[] { Tenths(x.Time), IndexOf(x.Player), Tenths(x.X), Tenths(x.Z) })
                 .Where(x => x[1] >= 0).ToArray(),
-            //a cast has no path, so its action goes there, and for a limit break's circle who used it as well
+            //casts have no path, so that slot holds the action and, for ground circles, the caster. for gold it's who took it, if known
             marks = (replay.Markers ?? []).Select(x => new[] { (int)x.Kind, Tenths(x.Start), Tenths(x.End), Tenths(x.X), Tenths(x.Z) }
                 .Concat(x.Kind switch {
                     ReplayMarkerKind.Cast => [(int)x.Id],
                     ReplayMarkerKind.LimitCircle => [(int)x.Id, IndexOf(x.Player)],
+                    ReplayMarkerKind.Gold => IndexOf(x.Player) is >= 0 and var taker ? [taker] : [],
                     _ => (x.Path ?? []).Select(Tenths),
                 }).ToArray()).ToArray(),
-            //who, when it began, when it was halved or -1, and when it ended
+            //player, start, halved (or -1), end
             guards = replay.Guards?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), x.Cracked is { } cracked ? Tenths(cracked) : -1, Tenths(x.End) })
                 .Where(x => x[0] >= 0).ToArray(),
-            //who, and when they began and stopped casting Standard-issue Elixir
+            //player, status, first seen, last seen, when it would have run out
+            statuses = replay.Statuses?.Select(x => new[] { IndexOf(x.Player), (int)x.Id, Tenths(x.Start), Tenths(x.End), Tenths(x.Until) }).Where(x => x[0] >= 0).ToArray(),
+            //player, start, end
             elixirs = replay.Elixirs?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), Tenths(x.End) }).Where(x => x[0] >= 0 && x[1] >= 0).ToArray(),
-            //who each launch gave the feather boost to
+            //players who got the feather boost, per launch
             caught = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.Turbulence)
                 .Select(x => new[] { Time(x.Timestamp) }.Concat(x.Players.Select(IndexOf).Where(i => i >= 0)).ToArray()).ToArray(),
             heat = (timeline.ArenaEvents ?? []).Where(x => x.Kind == ArenaEventKind.HeatWave).Select(x => Time(x.Timestamp)).ToArray(),
@@ -137,7 +133,7 @@ internal static class WebsiteDetails {
                 var last = kept[^1];
                 bool died = (sample.Hp == 0) != (last.Hp == 0);
                 bool jumped = MathF.Abs(sample.X - last.X) + MathF.Abs(sample.Z - last.Z) > JumpDistance;
-                //before standing still, the place someone stopped at has to be right
+                //keep the last position before standing still
                 bool stopped = samples[i + 1].Time - sample.Time > 0.5f;
                 if(Tenths(sample.Time) - Tenths(last.Time) < ReplayStep && !died && !jumped && !stopped) continue;
             }
@@ -153,7 +149,7 @@ internal static class WebsiteDetails {
     private static Dictionary<string, int>? Rounded(Dictionary<uint, double>? values) =>
         values?.Where(x => x.Value >= 0.5).ToDictionary(x => x.Key.ToString(), x => Whole(x.Value));
 
-    //the first value, then the change to each next one
+    //first value, then deltas
     internal static int[] Steps(IEnumerable<int> values) {
         int last = 0;
         return values.Select(x => {

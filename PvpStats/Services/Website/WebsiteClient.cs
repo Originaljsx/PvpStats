@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace PvpStats.Services.Website;
 
-/// <summary>What the website said no with, in words that can be shown as they are.</summary>
+//error message from the website, safe to show to the user
 public class WebsiteException(HttpStatusCode? status, string message) : Exception(message) {
     public HttpStatusCode? Status { get; } = status;
 }
@@ -20,18 +20,17 @@ public record WebsiteCharacter(string Name, string World, string Id);
 public record WebsiteAccount(string Code, List<WebsiteCharacter> Characters);
 public record WebsiteResult(string? ClientId, string Status, string? Reason);
 
-/// <summary>The calls the website takes. Knows nothing of the game or the plugin.</summary>
 public sealed class WebsiteClient : IDisposable {
-    /// <summary>Matches sent at once. The website takes 50, but with their replays that is a lot to send.</summary>
+    //matches per request. the website allows 50, but replays make them large
     public const int BatchSize = 20;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    //names are sent as they are written: the web defaults would turn Astra into astra
+    //the web defaults would camelCase dictionary keys
     private static readonly JsonSerializerOptions AsWritten = new();
     private readonly HttpClient _http;
 
     public WebsiteClient(Uri address) {
-        //a redirect could carry the token to another site
+        //don't send the token to another host
         _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) {
             BaseAddress = address,
             Timeout = TimeSpan.FromSeconds(60),
@@ -39,7 +38,7 @@ public sealed class WebsiteClient : IDisposable {
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PvpStatsPlus");
     }
 
-    /// <summary>The address if it is one that may be used: https, or this PC for testing.</summary>
+    //https only, except localhost for testing
     public static Uri? ParseAddress(string? address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ? uri : null;
@@ -56,7 +55,7 @@ public sealed class WebsiteClient : IDisposable {
     public Task CheckCharacter(string token, string name, string world, CancellationToken cancel) =>
         Send<JsonElement>(HttpMethod.Post, "/api/v1/characters", token, new { name, world }, cancel);
 
-    /// <summary>Tells it whether sharing is on. Changes nothing about what was already sent.</summary>
+    //doesn't affect matches already sent
     public async Task SetSharing(string token, bool sharing, CancellationToken cancel) {
         using var response = await Request(HttpMethod.Put, "/api/v1/me", token, new { sharing }, cancel);
     }
@@ -90,7 +89,7 @@ public sealed class WebsiteClient : IDisposable {
             try {
                 reason = (await response.Content.ReadFromJsonAsync<ErrorAnswer>(Json, cancel))?.Error;
             } catch(Exception e) when(e is JsonException or NotSupportedException) {
-                //not from the website itself, so there is only the status
+                //not a JSON error from the website, use the status code
             }
             throw new WebsiteException(response.StatusCode, reason ?? $"Website error {(int)response.StatusCode}.");
         }

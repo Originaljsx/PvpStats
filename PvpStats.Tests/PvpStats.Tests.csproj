@@ -6,7 +6,7 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<IsPackable>false</IsPackable>
 		<RootNamespace>PvpStats.Tests</RootNamespace>
-		<!-- the plugin's own files are compiled in as they are; their warnings belong to its build -->
+		<!-- nullable warnings from the plugin's own files -->
 		<NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8619;CS8625;CS8629;CS1998;CS0168;CS0219;CS0649</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
@@ -15,15 +15,11 @@
 		<PackageReference Include="xunit" Version="2.9.3" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
 	</ItemGroup>
-	<!--
-		The parts of the plugin that run without the game, compiled from its own source. Referencing
-		PvpStats.csproj instead would need Dalamud. A file added here must not use Dalamud,
-		beyond the two names in DalamudStubs.cs.
-	-->
+	<!-- compiled from source, since referencing PvpStats.csproj would need Dalamud. only add files that don't use Dalamud or the game -->
 	<ItemGroup>
 		<Compile Include="..\PvpStats\Types\**\*.cs" Exclude="..\PvpStats\Types\ClientStruct\**" LinkBase="Plugin\Types" />
 		<Compile Include="..\PvpStats\Utility\Interface\*.cs" LinkBase="Plugin\Utility" />
-		<Compile Include="..\PvpStats\Helpers\*Data.cs;..\PvpStats\Helpers\CombatHelper.cs;..\PvpStats\Helpers\MatchHelper.cs;..\PvpStats\Helpers\PlayerJobHelper.cs;..\PvpStats\Helpers\ReplayCodec.cs;..\PvpStats\Helpers\LimitGaugeTrack.cs" LinkBase="Plugin\Helpers" />
+		<Compile Include="..\PvpStats\Helpers\*Data.cs;..\PvpStats\Helpers\CombatHelper.cs;..\PvpStats\Helpers\MatchHelper.cs;..\PvpStats\Helpers\PlayerJobHelper.cs;..\PvpStats\Helpers\ReplayCodec.cs;..\PvpStats\Helpers\LimitGaugeTrack.cs;..\PvpStats\Helpers\ReplayStatusTracker.cs" LinkBase="Plugin\Helpers" />
 		<Compile Include="..\PvpStats\Managers\Game\Shield*.cs" LinkBase="Plugin\Managers" />
 		<Compile Include="..\PvpStats\Services\Website\*.cs" Exclude="..\PvpStats\Services\Website\WebsiteService.cs" LinkBase="Plugin\Website" />
 	</ItemGroup>

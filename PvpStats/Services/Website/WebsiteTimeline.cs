@@ -14,17 +14,12 @@ using System.Text.Json;
 
 namespace PvpStats.Services.Website;
 
-/// <summary>
-/// What the Timeline, Graphs and Actions tabs show, as the website takes it:
-/// compressed JSON of whole numbers. Times are hundredths of a second since the
-/// gates opened, and players are their place in the list they are sent in.
-/// Anything else is -1 minus its name ID.
-/// </summary>
+//data for the Timeline, Graphs and Actions tabs, as gzipped JSON integers
+//times are in 0.01s from the gates opening. players are their index in the players list, anything else is -1 - name ID
 internal static class WebsiteTimeline {
     private const int Nobody = -1;
     private static readonly TimeSpan LimitBreakDelay = TimeSpan.FromSeconds(8);
 
-    /// <param name="players">In the order they are sent, which is how the timeline refers to them.</param>
     public static byte[]? Create(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, IReadOnlyList<PlayerAlias> players) {
         if(timeline?.Kills == null || match.MatchStartTime is not { } start || match.MatchEndTime is not { } end
             || match.Flags.HasFlag(CCValidationFlag.InvalidDirector)) return null;
@@ -49,7 +44,7 @@ internal static class WebsiteTimeline {
         var content = new {
             v = 1,
             end = Time(end),
-            //joined in progress, so the beginning is missing
+            //joined in progress
             late = match.DutyStartTime >= start,
             crystal = Series(timeline.CrystalPosition),
             astra = Team(CrystallineConflictTeamName.Astra),
@@ -63,7 +58,7 @@ internal static class WebsiteTimeline {
                 k = Place(x.CreditedKiller?.FullName),
                 npc = x.KillerNameId,
                 mp = x.VictimLastAliveMP,
-                //how long ago they last used Guard
+                //time since their last Guard
                 guard = x.VictimLastGuard is { } guard ? (int?)Math.Clamp((x.Timestamp - guard).TotalSeconds * 100, 0, 200_000) : null,
                 vs = Snapshot(x.VictimSnapshot),
                 ks = Snapshot(x.CreditedKillerSnapshot),
@@ -78,10 +73,10 @@ internal static class WebsiteTimeline {
                 cs = Snapshots(x.Cast.Snapshots),
                 es = Snapshots(x.Snapshots),
             }).ToArray(),
-            //time, kind, value, then who it affected
+            //time, kind, value, affected players
             arena = (timeline.ArenaEvents ?? []).Where(x => x.Timestamp >= start).OrderBy(x => x.Timestamp)
                 .Select(x => (long[])[Time(x.Timestamp), (int)x.Kind, x.Value, .. Places(x.Players).Select(y => (long)y)]).ToArray(),
-            //time, kind, action, who, status, then who it landed on
+            //time, kind, action, player, status, targets
             keys = (timeline.KeyActions ?? []).Where(x => x.Timestamp >= start && Place(x.Actor) >= 0).OrderBy(x => x.Timestamp)
                 .Select(x => (long[])[Time(x.Timestamp), (int)x.Kind, x.ActionId, Place(x.Actor), x.StatusId, .. Places(x.Targets).Select(y => (long)y)]).ToArray(),
             actions = Actions(timeline.PlayerTargetedActionAnalytics, x => Place(x), 0)
@@ -89,7 +84,7 @@ internal static class WebsiteTimeline {
                 .Concat(Actions(timeline.NameIdTargetedActionAnalytics, x => Nobody - (long)x, 0))
                 .Concat(Actions(timeline.NameIdTargetedStatusAnalytics, x => Nobody - (long)x, 1)).ToArray(),
             hasActions = timeline.PlayerTargetedActionAnalytics != null,
-            //who, how many, HP restored
+            //player, count, HP restored
             kits = timeline.PlayerMedkitAnalytics?.Where(x => Place(x.Key) >= 0).Select(x => new long[] { Place(x.Key), x.Value.Impacts, x.Value.Heal }).ToArray(),
         };
         using var packed = new MemoryStream();
@@ -98,7 +93,7 @@ internal static class WebsiteTimeline {
         }
         return packed.ToArray();
 
-        //who used it, whether it is a status, its ID, casts, hits, then what it did to each target
+        //player, is status, ID, casts, hits, then totals per target
         IEnumerable<object[]> Actions<T>(Dictionary<T, Dictionary<uint, TargetedActionAnalytics>>? all, Func<T, long> source, int status) where T : notnull =>
             (all ?? []).Where(x => source(x.Key) != Nobody).SelectMany(x => x.Value.Select(y => new object[] {
                 source(x.Key), status, y.Key, y.Value.Casts, y.Value.Targets,
@@ -112,12 +107,12 @@ internal static class WebsiteTimeline {
 
     private record LimitBreakUse(ActionEvent Cast, ActionEvent? Effect, List<PlayerAlias> Targets, Dictionary<string, BattleCharaSnapshot>? Snapshots);
 
-    //each use with what it did, put together as in the match details
+    //grouped the same way as in the match details
     private static IEnumerable<LimitBreakUse> LimitBreaks(CrystallineConflictMatchTimeline timeline) {
         ActionEvent? Effect(ActionEvent cast, uint id) => timeline.LimitBreakEffects?.FirstOrDefault(x => x.ActionId == id
             && x.Actor != null && x.Actor.Equals(cast.Actor) && x.Timestamp >= cast.Timestamp && x.Timestamp - cast.Timestamp <= LimitBreakDelay);
         foreach(var cast in (timeline.LimitBreakCasts ?? []).OrderBy(x => x.Timestamp)) {
-            //second hits of the one before
+            //second hit of the previous one
             if((LimitBreak)cast.ActionId is LimitBreak.SkyShatter2 or LimitBreak.TerminalTrigger2 or LimitBreak.Mesotes2) continue;
             var effect = Effect(cast, cast.ActionId);
             List<PlayerAlias> targets = [.. effect?.PlayerTargets ?? []];

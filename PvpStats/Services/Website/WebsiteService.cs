@@ -10,15 +10,11 @@ using System.Threading.Tasks;
 
 namespace PvpStats.Services.Website;
 
-/// <summary>
-/// Shares ranked matches with the website, once the player has said yes. What
-/// was sent is marked on the match itself, so anything that fails is simply
-/// still unsent, and goes with the next match or the next start.
-/// </summary>
+//uploads ranked matches if the player opted in
+//sent matches are flagged in the database, so failed ones are retried after the next match or on startup
 internal sealed class WebsiteService : IDisposable {
-    /// <summary>Where the website is. While this is empty nothing about sharing is shown.</summary>
+    //sharing is hidden in the UI if this is empty
     private const string DefaultAddress = "https://ccstats.vercel.app";
-    /// <summary>The first ranked season the website has.</summary>
     private const string FirstSeason = "12";
 
     private readonly Plugin _plugin;
@@ -26,18 +22,17 @@ internal sealed class WebsiteService : IDisposable {
     private readonly Uri? _address;
     private readonly CancellationTokenSource _cancel = new();
     private readonly SemaphoreSlim _lock = new(1, 1);
-    //refused by the website: not tried again until the next start
+    //rejected by the website, don't retry until restart
     private readonly HashSet<string> _refused = [];
 
     internal bool Available => _client != null;
     internal bool Busy => _lock.CurrentCount == 0;
-    /// <summary>The last thing worth telling the player.</summary>
+    //shown in the settings
     internal string Status { get; private set; } = "";
-    /// <summary>Matches that could be sent and were not.</summary>
     internal int Unsent { get; private set; }
-    /// <summary>Everyone the ranked matches it takes were played on, with their page on the website once they are verified.</summary>
+    //characters with ranked matches. Page is null until verified
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
-    /// <summary>What goes in a character's Lodestone profile. Null until the website has given it.</summary>
+    //goes in the character's Lodestone profile. null until the website sends it
     internal string? Link { get; private set; }
 
     internal WebsiteService(Plugin plugin) {
@@ -53,12 +48,11 @@ internal sealed class WebsiteService : IDisposable {
         _client?.Dispose();
     }
 
-    /// <summary>Whether there is a question the player has not answered yet.</summary>
     internal bool HasQuestion => Available && (_plugin.Configuration.ShareMatchesCC == null
         || (_plugin.Configuration.ShareMatchesCC == true && (_plugin.Configuration.ShareDetailsCC == null
             || (_plugin.Configuration.ShareDetailsCC == true && _plugin.Configuration.ShareTimelineCC == null))));
 
-    /// <summary>Turns sharing on from now on, or off. Matches from before stay until asked for.</summary>
+    //only affects new matches, older ones are sent on request
     internal void SetSharing(bool share) {
         _plugin.Configuration.ShareMatchesCC = share;
         if(share) {
@@ -70,7 +64,7 @@ internal sealed class WebsiteService : IDisposable {
         SendNew();
     }
 
-    /// <summary>Whether the Advanced columns and the 2D replay go along. Turning it on sends them for matches already sent.</summary>
+    //Advanced columns and 2D replay. turning it on resends matches that were already uploaded
     internal void SetDetails(bool share) {
         _plugin.Configuration.ShareDetailsCC = share;
         if(share) _plugin.Configuration.ShareTimelineCC ??= true;
@@ -78,7 +72,7 @@ internal sealed class WebsiteService : IDisposable {
         if(share) SendAgain();
     }
 
-    /// <summary>Whether the timeline, graphs and actions go along too. Turning it on sends them for matches already sent.</summary>
+    //timeline, graphs and actions. turning it on resends matches that were already uploaded
     internal void SetTimeline(bool share) {
         _plugin.Configuration.ShareTimelineCC = share;
         Save();
@@ -96,7 +90,7 @@ internal sealed class WebsiteService : IDisposable {
         SendNew();
     }
 
-    /// <summary>Sends what is waiting. If the player stopped sharing, only makes sure the website knows.</summary>
+    //if sharing is off, only tells the website that
     internal void SendNew() {
         if(_plugin.Configuration.ShareMatchesCC == true) {
             Run(Send);
@@ -105,7 +99,6 @@ internal sealed class WebsiteService : IDisposable {
         }
     }
 
-    /// <summary>Lets the website know when sharing was turned off, or on again.</summary>
     private async Task TellSharing(WebsiteClient client, string token) {
         var sharing = _plugin.Configuration.ShareMatchesCC == true;
         if((_plugin.Configuration.WebsiteSharing ?? true) == sharing) return;
@@ -116,7 +109,7 @@ internal sealed class WebsiteService : IDisposable {
 
     internal void Refresh() => Run(Load);
 
-    /// <summary>Verifies a character and, once it is, sends what was played before that.</summary>
+    //also sends the character's older matches once verified
     internal void Check(PlayerAlias alias) => Run(async client => {
         Status = $"Checking {alias.Name}...";
         await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
@@ -152,12 +145,12 @@ internal sealed class WebsiteService : IDisposable {
                     _lock.Release();
                 }
             } catch(OperationCanceledException) {
-                //the plugin is closing
+                //plugin is unloading
             } catch(WebsiteException e) {
                 _plugin.Log.Warning($"Website: {e.Message}");
                 Status = e.Message;
                 if(e.Status == HttpStatusCode.Unauthorized) {
-                    //it no longer knows this install, so the next try starts anew
+                    //token is no longer valid, get a new one next time
                     _plugin.Configuration.WebsiteToken = null;
                     _plugin.Configuration.WebsiteSharing = null;
                     Link = null;
@@ -181,7 +174,7 @@ internal sealed class WebsiteService : IDisposable {
             .OrderBy(x => x.MatchEndTime).ToList();
         if(waiting.Count > 0) {
             var token = await Token(client);
-            //the website only takes matches of verified characters
+            //the website rejects matches from unverified characters
             var verified = (await client.Account(token, _cancel.Token)).Characters;
             waiting = waiting.Where(x => verified.Any(y => x.LocalPlayer!.Equals($"{y.Name} {y.World}"))).ToList();
         }
@@ -189,7 +182,7 @@ internal sealed class WebsiteService : IDisposable {
             var token = await Token(client);
             int sent = 0;
             foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
-                //turned off half way
+                //sharing was turned off in the meantime
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
                 Status = $"Uploading {sent}/{waiting.Count}...";
                 var content = await Contents(batch);
@@ -221,7 +214,7 @@ internal sealed class WebsiteService : IDisposable {
         var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
         Characters = played.Select(x => (x, (string?)null)).ToList();
-        //whoever has not said yes is not known to the website at all
+        //never opted in, so there's nothing to tell the website
         if(_plugin.Configuration.ShareMatchesCC != true && _plugin.Configuration.WebsiteToken == null) return;
         var token = await Token(client);
         await TellSharing(client, token);
@@ -241,7 +234,7 @@ internal sealed class WebsiteService : IDisposable {
         return token;
     }
 
-    /// <summary>What the website takes: ranked matches from its first season on, by the same dates as the season filter.</summary>
+    //ranked matches since FirstSeason
     private Task<List<CrystallineConflictMatch>> Matches() {
         var first = GamePeriod.Season.First(x => x.Name == FirstSeason).StartDate.ToUniversalTime();
         return _plugin.DataQueue.QueueDataOperation(() => _plugin.CCCache.Matches
@@ -254,14 +247,14 @@ internal sealed class WebsiteService : IDisposable {
                 try {
                     return WebsiteMatch.Create(x, _plugin.CCCache.GetTimeline(x), _plugin.Configuration.ShareTimelineCC == true);
                 } catch(Exception e) {
-                    //the scoreboard is still worth sending
+                    //send the scoreboard anyway
                     _plugin.Log.Error(e, $"Website: could not read the details of match {x.Id}.");
                 }
             }
             return WebsiteMatch.Create(x, null, false);
         }).ToList());
 
-    //looks the matches up again, so nothing changed on them while they were being sent is lost
+    //reload the matches so changes made during the upload aren't overwritten
     private async Task Mark(Func<CrystallineConflictMatch, bool> which, bool shared) =>
         await await _plugin.DataQueue.QueueDataOperation(async () => {
             var matches = _plugin.CCCache.Matches.Where(which).ToList();
