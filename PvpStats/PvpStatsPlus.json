@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* If you share matches with ccstats, your ranked matches from Season 21 are now uploaded too.",
+  "Changelog": "* If you share matches with ccstats, your ranked matches from Season 20 are now uploaded too.",
   "Tags": [
     "pvp",
     "statistics"
