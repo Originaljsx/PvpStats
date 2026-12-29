@@ -18,6 +18,7 @@ public static class ReplayStatusData {
         (1302, 10f), //Hallowed Ground
         (3039, 10f), //Undead Redemption
         (1240, 4f), //Chiten
+        (1301, null), //Covered, from Guardian. On the ally, the paladin has 1300
         (Paean, null),
         (WardensGrace, null),
         (3248, null), //Resilience, from Purify
