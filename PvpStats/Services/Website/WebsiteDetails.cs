@@ -108,6 +108,8 @@ internal static class WebsiteDetails {
             //player, start, halved (or -1), end
             guards = replay.Guards?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), x.Cracked is { } cracked ? Tenths(cracked) : -1, Tenths(x.End) })
                 .Where(x => x[0] >= 0).ToArray(),
+            //player, status, first seen, last seen, when it would have run out
+            statuses = replay.Statuses?.Select(x => new[] { IndexOf(x.Player), (int)x.Id, Tenths(x.Start), Tenths(x.End), Tenths(x.Until) }).Where(x => x[0] >= 0).ToArray(),
             //player, start, end
             elixirs = replay.Elixirs?.Select(x => new[] { IndexOf(x.Player), Tenths(x.Start), Tenths(x.End) }).Where(x => x[0] >= 0 && x[1] >= 0).ToArray(),
             //players who got the feather boost, per launch

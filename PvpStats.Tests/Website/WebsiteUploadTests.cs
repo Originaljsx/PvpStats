@@ -88,6 +88,7 @@ public class WebsiteUploadTests {
                     new() { Kind = ReplayMarkerKind.LimitCircle, Id = 29266, Start = 1, End = 3, X = 1, Z = 2, Player = enemy },
                 ],
                 Guards = [new() { Player = me, Start = 20, Cracked = 21, End = 23 }, new() { Player = enemy, Start = 30, End = 34 }],
+                Statuses = [new() { Player = enemy, Id = 1343, Start = 21, End = 22, Until = 23 }, new() { Player = "Not Here Siren", Id = 1343, Start = 1, End = 2, Until = 3 }],
                 Elixirs = [new() { Player = me, Start = 40, End = 44 }],
             },
         };
@@ -247,6 +248,7 @@ public class WebsiteUploadTests {
         Same("[[450,0,140,-170]]", replay.GetProperty("kits"));
         Same("[[3,10,30,10,20,10,10,20,30,40,50],[11,10,30,10,20,32365],[15,10,30,10,20,29266,5]]", replay.GetProperty("marks"));
         Same("[[0,200,210,230],[5,300,-1,340]]", replay.GetProperty("guards"));
+        Same("[[5,1343,210,220,230]]", replay.GetProperty("statuses"));
         Same("[[0,400,440]]", replay.GetProperty("elixirs"));
         Same("[[1100,5]]", replay.GetProperty("caught"));
     }

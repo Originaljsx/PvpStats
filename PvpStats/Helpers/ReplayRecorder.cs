@@ -44,6 +44,7 @@ internal class ReplayRecorder {
     private readonly Dictionary<string, (ReplayMarker Marker, bool Seen)> _circles = [];
     private readonly List<ReplayGuard> _guards = [];
     private readonly Dictionary<string, ReplayGuard> _guarding = [];
+    private readonly ReplayStatusTracker _statuses = new();
     private readonly List<ReplayElixir> _elixirs = [];
     //player alias -> the Standard-issue Elixir they are casting
     private readonly Dictionary<string, ReplayElixir> _drinking = [];
@@ -177,11 +178,12 @@ internal class ReplayRecorder {
         }
     }
 
-    //ends the circle early if the caster loses the status, e.g. on death
-    public void SeeStatuses(string alias, float time, IEnumerable<uint> statuses) {
+    public void SeeStatuses(string alias, float time, IReadOnlyCollection<(uint Id, float Remaining)> statuses) {
         lock(_lock) {
+            _statuses.See(alias, time, statuses);
+            //ends the circle early if the caster loses the status, e.g. on death
             if(!_circles.TryGetValue(alias, out var circle)) return;
-            if(statuses.Contains(PersistentAreaEffectData.Circles[circle.Marker.Id].Status)) {
+            if(statuses.Any(x => x.Id == PersistentAreaEffectData.Circles[circle.Marker.Id].Status)) {
                 _circles[alias] = (circle.Marker, true);
             } else if(circle.Seen) {
                 circle.Marker.End = Math.Min(circle.Marker.End, time);
@@ -249,6 +251,7 @@ internal class ReplayRecorder {
                 Kind = x.Kind, Id = x.Id, Start = x.Start, End = x.End, X = x.X, Z = x.Z, Path = x.Path == null ? null : [.. x.Path], Player = x.Player,
             })];
             recording.Guards = [.. _guards.Select(x => new ReplayGuard { Player = x.Player, Start = x.Start, Cracked = x.Cracked, End = x.End })];
+            recording.Statuses = _statuses.Copy();
             recording.Elixirs = [.. _elixirs.Select(x => new ReplayElixir { Player = x.Player, Start = x.Start, End = x.End })];
             return recording;
         }
