@@ -494,7 +494,7 @@ internal class CrystallineConflictReplayView {
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
-        float iconHeight = Math.Clamp(radius * 1.1f, 13f * ImGuiHelpers.GlobalScale, 18f * ImGuiHelpers.GlobalScale);
+        float iconHeight = Math.Clamp(radius * 0.8f, 10f * ImGuiHelpers.GlobalScale, 14f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
         //draw the selected player on top
@@ -535,7 +535,7 @@ internal class CrystallineConflictReplayView {
                 float width = radius * 2.6f;
                 //always leaves room for the icons, so it doesn't move when they come and go. they may cover the circle's edge
                 float iconBottom = -radius * 0.7f;
-                Vector2 barMin = point + new Vector2(-width / 2f, iconBottom - iconHeight - 9f - gaugeHeight);
+                Vector2 barMin = point + new Vector2(-width / 2f, iconBottom - iconHeight - 7f - gaugeHeight);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 8f + gaugeHeight), 0xD0000000);
                 if(gauge is { } filled) {
                     drawList.AddRectFilled(barMin + new Vector2(0, 8f), barMin + new Vector2(width * filled, 10f), LimitGaugeColor(filled));
@@ -546,7 +546,7 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
-                DrawIconRow(drawList, new(barMin.X - 1f, point.Y + iconBottom), iconHeight, 11f, IconsOver(track));
+                DrawIconRow(drawList, new(barMin.X - 1f, point.Y + iconBottom), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
