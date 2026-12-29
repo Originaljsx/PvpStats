@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: whoever is casting Standard-issue Elixir has its icon over their head, from the start of the cast. Only for matches recorded from this version on.",
+  "Changelog": "* Scoreboard: \"Include damage to shields\" adds the damage enemy shields absorbed. Off by default, with the other options under Advanced. Only for matches recorded from this version on.",
   "Tags": [
     "pvp",
     "statistics"
