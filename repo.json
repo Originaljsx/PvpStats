@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.8.0.48",
+    "AssemblyVersion": "2.8.0.49",
     "Description": "A fork of SaMo's PvP Tracker. Adds Crystalline Conflict replays, and can share your ranked matches to ccstats.vercel.app if you turn it on. The rest is the same as the official plugin. Your match history is copied over the first time it runs, and you can have both installed. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker with Crystalline Conflict replays.",
-    "Changelog": "* Settings > Website: the character you're logged in to is always listed, so you can verify it after a name change or on a new computer before playing a match.",
+    "Changelog": "* Replay: the Red Sands creatures only show while they cast, and the antlion only for Devour.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798595233,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.48/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.48/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.48/latest.zip"
+    "LastUpdate": 1798596477,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.49/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.49/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.49/latest.zip"
   }
 ]
