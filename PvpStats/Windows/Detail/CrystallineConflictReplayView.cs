@@ -27,12 +27,23 @@ internal class CrystallineConflictReplayView {
         ["antlion"] = (13.2f, 13f),
         ["sabotender"] = (3f, 4.04f),
         ["acutender"] = (3.6f, 7.3f),
+        ["bomb"] = (5.4f, 4.98f),
+        ["bomborb"] = (4.6f, 4.4f),
+        ["feather"] = (8f, 7.85f),
+        ["tornado"] = (9.2f, 9.06f),
+        ["swiftorb"] = (4.6f, 4.4f),
+        ["gold"] = (3.8f, 3.42f),
+        ["geyser"] = (12.4f, 12.32f),
     };
     //zoomed out, they're drawn bigger than they are, up to this many pixels
     private const float ModelPixels = 48f;
     //the crystal is in the way at its real size
     private const float CrystalScale = 0.5f;
     private const float CrystalPixels = 30f;
+    //pickups, since there can be many at once
+    private const float PickupPixels = 28f;
+    //radians a second
+    private const float TornadoSpin = 6f;
     private static readonly string[] ViewLabels = ["2D", "Simple 2D"];
     private static readonly string[] SpeedLabels = ["0.5x", "1x", "2x", "4x", "8x"];
     private static readonly float[] Speeds = [0.5f, 1f, 2f, 4f, 8f];
@@ -637,7 +648,11 @@ internal class CrystallineConflictReplayView {
         var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{name}.png");
         if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
         var (width, longest) = Models[name];
-        var (least, pixels) = name == "crystal" ? (CrystalScale, CrystalPixels) : (1f, ModelPixels);
+        var (least, pixels) = name switch {
+            "crystal" => (CrystalScale, CrystalPixels),
+            "bomborb" or "swiftorb" or "gold" => (1f, PickupPixels),
+            _ => (1f, ModelPixels),
+        };
         float half = width / 2f * MathF.Max(least * zoom, pixels * ImGuiHelpers.GlobalScale / longest);
         Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * half;
         Vector2 right = new(down.Y, -down.X);
@@ -703,7 +718,16 @@ internal class CrystallineConflictReplayView {
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
         }
 
-        //dot if there's no picture
+        //dot if there's no picture, otherwise only the text
+        void Thing(ReplayMarkerKind kind, Vector2 point, float r, uint fill, string? text, string tip, float heading = 0) {
+            if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
+                Dot(point, r, fill, text, tip);
+                return;
+            }
+            if(text != null) Label(point, text);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(r, 2f * zoom)) ImGui.SetTooltip(tip);
+        }
+
         void Creature(ReplayMarkerKind kind, Vector2 point, float heading, string text, string tip) {
             if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
                 Dot(point, big, 0xFF804080, text, tip);
@@ -732,7 +756,8 @@ internal class CrystallineConflictReplayView {
             foreach(var (x, z) in ArenaEventData.Sandpits) {
                 var point = toScreen(new(x, z));
                 float r = MathF.Max(zoom * ArenaEventData.GeyserRadius, small);
-                drawList.AddCircleFilled(point, r, 0x803C45E0, 32);
+                bool drawn = DrawModel(drawList, "geyser", point, 0, zoom);
+                drawList.AddCircleFilled(point, r, drawn ? 0x303C45E0u : 0x803C45E0u, 32);
                 drawList.AddCircle(point, r, 0xFF3C45E0, 32, 1.5f);
                 if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
                     ImGui.SetTooltip("Geyser: hits for 15,000 and knocks back. The blue circles around it heal.");
@@ -817,7 +842,7 @@ internal class CrystallineConflictReplayView {
                         drawList.AddRectFilled(point - new Vector2(half, reach), point + new Vector2(half, reach), lineColor);
                     }
                     if(fuse > 0) {
-                        Dot(point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
+                        Thing(marker.Kind, point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
                     }
                     break;
                 case ReplayMarkerKind.TrickFloor: {
@@ -838,7 +863,7 @@ internal class CrystallineConflictReplayView {
                     break;
                 }
                 case ReplayMarkerKind.BombOrb:
-                    Dot(point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
                     break;
                 case ReplayMarkerKind.Feather:
                     float launch = marker.Start + ArenaEventData.FeatherSeconds - _time;
@@ -847,16 +872,16 @@ internal class CrystallineConflictReplayView {
                     if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
                         Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
                     }
-                    Dot(point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : "F", "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                    Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
                     break;
                 case ReplayMarkerKind.Tornado:
-                    Dot(point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.");
+                    Thing(marker.Kind, point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.", -_time * TornadoSpin);
                     break;
                 case ReplayMarkerKind.SwiftOrb:
-                    Dot(point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s.");
+                    Thing(marker.Kind, point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s.");
                     break;
                 case ReplayMarkerKind.Gold:
-                    Dot(point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");
                     break;
                 default:
                     //hide until they start moving
