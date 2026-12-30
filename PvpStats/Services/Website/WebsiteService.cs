@@ -32,6 +32,8 @@ internal sealed class WebsiteService : IDisposable {
     internal int Unsent { get; private set; }
     //characters with ranked matches. Page is null until verified
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
+    //the last checked character, if the Lodestone search didn't have it
+    internal PlayerAlias? NotFound { get; private set; }
     //goes in the character's Lodestone profile. null until the website sends it
     internal string? Link { get; private set; }
 
@@ -110,9 +112,15 @@ internal sealed class WebsiteService : IDisposable {
     internal void Refresh() => Run(Load);
 
     //also sends the character's older matches once verified
-    internal void Check(PlayerAlias alias) => Run(async client => {
+    internal void Check(PlayerAlias alias, string? link = null) => Run(async client => {
         Status = $"Checking {alias.Name}...";
-        await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
+        try {
+            await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, link, _cancel.Token);
+            NotFound = null;
+        } catch(WebsiteException e) when(e.Status == HttpStatusCode.NotFound) {
+            NotFound = alias;
+            throw;
+        }
         if(_plugin.Configuration.ShareMatchesCC == true) {
             _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
             Save();

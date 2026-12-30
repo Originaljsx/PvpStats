@@ -52,8 +52,9 @@ public sealed class WebsiteClient : IDisposable {
     public Task<WebsiteAccount> Account(string token, CancellationToken cancel) =>
         Send<WebsiteAccount>(HttpMethod.Get, "/api/v1/me", token, null, cancel);
 
-    public Task CheckCharacter(string token, string name, string world, CancellationToken cancel) =>
-        Send<JsonElement>(HttpMethod.Post, "/api/v1/characters", token, new { name, world }, cancel);
+    //link to the character's Lodestone page, for characters hidden from its search
+    public Task CheckCharacter(string token, string name, string world, string? link, CancellationToken cancel) =>
+        Send<JsonElement>(HttpMethod.Post, "/api/v1/characters", token, new { name, world, link }, cancel);
 
     //doesn't affect matches already sent
     public async Task SetSharing(string token, bool sharing, CancellationToken cancel) {

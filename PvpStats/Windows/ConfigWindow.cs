@@ -27,6 +27,7 @@ internal class ConfigWindow : Window {
     private float _saveOpacity = 0f;
     private bool _ipcUpdateInProgress = false;
     private bool _openWebsite = false;
+    private string _lodestoneLink = "";
 
     public ConfigWindow(Plugin plugin) : base("PvP Tracker Settings") {
         SizeConstraints = new WindowSizeConstraints {
@@ -799,6 +800,15 @@ internal class ConfigWindow : Window {
                 if(page != null) {
                     ImGui.SameLine();
                     ImGui.TextColored(_plugin.Configuration.Colors.Win, "Verified");
+                } else if(alias.Equals(website.NotFound)) {
+                    ImGui.TextWrapped("Hidden from the Lodestone search? Paste the link to this character's Lodestone page. The profile only has to be public until it's verified.");
+                    ImGui.SetNextItemWidth(330f * ImGuiHelpers.GlobalScale);
+                    ImGui.InputTextWithHint("##LodestoneLink", "https://na.finalfantasyxiv.com/lodestone/character/...", ref _lodestoneLink, 200);
+                    ImGui.SameLine();
+                    using var disabled = ImRaii.Disabled(busy || website.Link == null || string.IsNullOrWhiteSpace(_lodestoneLink));
+                    if(ImGui.Button("Check link")) {
+                        website.Check(alias, _lodestoneLink);
+                    }
                 }
             }
             if(website.Unsent > 0) {

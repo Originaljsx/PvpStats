@@ -38,7 +38,7 @@ Sharing is off by default and only covers ranked Crystalline Conflict matches fr
 
 1. In Settings > **Website**, tick **Share my ranked Crystalline Conflict matches**.
 2. Copy the link it gives you into your Lodestone profile and save the profile.
-3. Press **Check**. Nothing is uploaded before this.
+3. Press **Check**. Nothing is uploaded before this. If your character is hidden from the Lodestone search, a box appears where you can paste the link to its Lodestone page.
 
 The names of all ten players in a shared match are public. You can choose whether replays, advanced stats and the timeline are included. **Delete my data** turns sharing off and deletes your uploads, but a match that someone else also uploaded stays up.
 

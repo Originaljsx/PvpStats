@@ -65,6 +65,13 @@ public sealed class WebsiteClientTests : IDisposable {
         Assert.Equal(("POST", "/api/v1/register", null, "{}"), Assert.Single(_asked));
     }
 
+    [Fact]
+    public async Task Sends_the_pasted_Lodestone_link() {
+        await Answered((Task<JsonElement>)_client.CheckCharacter("secret", "Aa Alpha", "Jenova", "https://na.finalfantasyxiv.com/lodestone/character/1/", CancellationToken.None), 200, "{}");
+        Assert.Equal(("POST", "/api/v1/characters", "Bearer secret",
+            """{"name":"Aa Alpha","world":"Jenova","link":"https://na.finalfantasyxiv.com/lodestone/character/1/"}"""), Assert.Single(_asked));
+    }
+
     [Theory]
     [InlineData(429, """{"error":"Too many uploads."}""", "Too many uploads.")]
     [InlineData(502, "<html>", "Website error 502.")]
