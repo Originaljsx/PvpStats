@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.8.0.55",
+    "AssemblyVersion": "2.8.0.56",
     "Description": "A fork of SaMo's PvP Tracker. Adds Crystalline Conflict replays, and can share your ranked matches to ccstats.vercel.app if you turn it on. The rest is the same as the official plugin. Your match history is copied over the first time it runs, and you can have both installed. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker with Crystalline Conflict replays.",
-    "Changelog": "* Website: uploads your rank before each match as well as after it. Matches you already uploaded get it automatically.",
+    "Changelog": "* Replay: Volcanic Heart's red orbs and Cloud Nine's feather look like they do in the game, and the feather is 20% smaller.\n* Replay: players show an icon while they have the feather, a green orb or red orbs, in matches recorded from this version on.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798654590,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.55/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.55/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.55/latest.zip"
+    "LastUpdate": 1798662574,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.56/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.56/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.56/latest.zip"
   }
 ]
