@@ -36,6 +36,11 @@ internal class CrystallineConflictReplayView {
         ["gold"] = (3.8f, 3.42f),
         ["geyser"] = (12.4f, 12.32f),
         ["chocobastion"] = (18f, 18f),
+        ["mesotes"] = (10.8f, 10.6f),
+        ["doton"] = (10f, 10f),
+        ["saltedearth"] = (10f, 10f),
+        ["seraph"] = (1.2f, 1.29f),
+        ["bishop"] = (1.2f, 1.12f),
     };
     //zoomed out, they're drawn bigger than they are, up to this many pixels
     private const float ModelPixels = 48f;
@@ -659,6 +664,8 @@ internal class CrystallineConflictReplayView {
         var (least, pixels) = name switch {
             "crystal" => (CrystalScale, CrystalPixels),
             "bomborb" or "swiftorb" or "gold" => (1f, PickupPixels),
+            //never bigger than their picture
+            "seraph" or "bishop" => (1f, 0f),
             _ => (1f, ModelPixels),
         };
         float half = width / 2f * MathF.Max(least * zoom, pixels * ImGuiHelpers.GlobalScale / longest);
@@ -745,6 +752,7 @@ internal class CrystallineConflictReplayView {
         }
 
         //ground circles. largest first so small ones stay visible
+        List<System.Action> edges = [];
         foreach(var marker in _circles) {
             if(!(PersistentAreaEffectData.IsLimitBreak(marker.Id) ? _showLimitBreaks : _showAbilities)) continue;
             if(_time < marker.Start || _time >= marker.End) continue;
@@ -753,12 +761,20 @@ internal class CrystallineConflictReplayView {
             uint team = ImGui.GetColorU32(friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
             var point = toScreen(new(marker.X, marker.Z));
             float r = zoom * circle.Radius;
-            drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
-            drawList.AddCircle(point, r, team | 0xFF000000, 64, 2.5f);
-            if(marker.Id == (uint)LimitBreak.AdventOfChocobastion) DrawModel(drawList, "chocobastion", point, 0, zoom);
-            Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
+            string model = PersistentAreaEffectData.Model(marker.Id);
+            bool fills = PersistentAreaEffectData.FillsCircle(model);
+            if(!fills || !DrawModel(drawList, model, point, 0, zoom)) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
+            if(!fills) DrawModel(drawList, model, point, 0, zoom);
+            edges.Add(() => {
+                //both teams' Mesotes are blue, so the edge has to tell them apart
+                bool thick = model == "mesotes";
+                if(thick) drawList.AddCircle(point, r, 0xAA000000, 64, 8f);
+                drawList.AddCircle(point, r, team | 0xFF000000, 64, thick ? 5f : 2.5f);
+                Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
+            });
             if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
         }
+        foreach(var draw in edges) draw();
 
         if(!_showArena) return;
 

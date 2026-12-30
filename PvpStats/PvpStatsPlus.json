@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: separate \"LBs\" and \"Abilities\" checkboxes. \"Events\" now only covers the arena's events.\n* Replay: the sage limit break shows its buff and debuff on players, in matches recorded from this version on.\n* Replay: Advent of Chocobastion is drawn with the game's own model.",
+  "Changelog": "* Replay: Mesotes, Doton, Salted Earth, Seraph and Bishop Autoturret are drawn with the game's own models and effects.\n* Replay: Mesotes is blue for both teams, with a thick edge in the team's color.",
   "Tags": [
     "pvp",
     "statistics"
