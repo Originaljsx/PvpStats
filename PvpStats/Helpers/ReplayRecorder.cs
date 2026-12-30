@@ -22,6 +22,8 @@ internal class ReplayRecorder {
         public readonly MemoryStream Stream = new();
         public readonly BinaryWriter Writer;
         public ReplayCodec.PlayerSample Last;
+        //also set when nothing changed
+        public ReplayCodec.PlayerSample Seen;
         public bool Any;
         public uint MaxHp;
         public Track() {
@@ -72,6 +74,7 @@ internal class ReplayRecorder {
                 _players[alias] = track;
             }
             track.MaxHp = Math.Max(track.MaxHp, maxHp);
+            track.Seen = sample;
             var last = track.Last;
             if(track.Any && ReplayCodec.PackTime(sample.Time) == ReplayCodec.PackTime(last.Time)) {
                 return;
@@ -265,7 +268,14 @@ internal class ReplayRecorder {
             AssignGold();
             foreach(var (alias, track) in _players) {
                 track.Writer.Flush();
-                recording.Players[alias] = track.Stream.ToArray();
+                using MemoryStream samples = new();
+                track.Stream.WriteTo(samples);
+                //so a player who left has the time they left, even if they stood still before it
+                if(ReplayCodec.PackTime(track.Seen.Time) != ReplayCodec.PackTime(track.Last.Time)) {
+                    using BinaryWriter writer = new(samples, System.Text.Encoding.UTF8, true);
+                    ReplayCodec.Write(writer, track.Seen);
+                }
+                recording.Players[alias] = samples.ToArray();
                 recording.MaxHp[alias] = track.MaxHp;
             }
             _crystalWriter.Flush();

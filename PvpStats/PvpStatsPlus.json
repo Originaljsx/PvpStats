@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: Cloud Nine's feather and green orbs are always drawn on top of the kits and other events.",
+  "Changelog": "* Replay: players who left the match are greyed out with \"Left\" over their icon, also in older matches.\n* Replay: the time they left is exact in matches recorded from this version on.",
   "Tags": [
     "pvp",
     "statistics"

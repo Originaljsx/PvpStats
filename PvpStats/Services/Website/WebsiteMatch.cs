@@ -107,7 +107,7 @@ internal static class WebsiteMatch {
         match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
     //leavers aren't on the scoreboard, so fill the open slots with players seen at the start
-    private static List<(CrystallineConflictTeamName Team, CrystallineConflictPlayer Player)> Left(CrystallineConflictMatch match) {
+    internal static List<(CrystallineConflictTeamName Team, CrystallineConflictPlayer Player)> Left(CrystallineConflictMatch match) {
         var stayed = match.PostMatch!.Teams.Values.SelectMany(x => x.PlayerStats).Select(x => x.Player!).ToList();
         return match.PostMatch.Teams.SelectMany(x => (match.Teams.GetValueOrDefault(x.Key)?.Players ?? [])
             .Where(y => y.Job != null && !string.IsNullOrEmpty(y.Alias.HomeWorld) && !stayed.Any(z => z.Equals(y.Alias)))

@@ -3,6 +3,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using PvpStats.Helpers;
+using PvpStats.Services.Website;
 using PvpStats.Types.Action;
 using PvpStats.Types.Match;
 using PvpStats.Types.Match.Timeline;
@@ -61,6 +62,8 @@ internal class CrystallineConflictReplayView {
         public Job? Job;
         public bool Friendly;
         public bool Local;
+        //null if they stayed
+        public float? LeftAt;
         public uint MaxHp;
         public List<ReplayCodec.PlayerSample> Samples = [];
         //empty if not recorded
@@ -169,6 +172,7 @@ internal class CrystallineConflictReplayView {
         _leftTeam = match.LocalPlayerTeam?.TeamName ?? CrystallineConflictTeamName.Astra;
         _rightTeam = _leftTeam == CrystallineConflictTeamName.Astra ? CrystallineConflictTeamName.Umbra : CrystallineConflictTeamName.Astra;
 
+        var left = match.PostMatch == null ? [] : WebsiteMatch.Left(match);
         foreach(var (alias, data) in replay.Players) {
             var player = match.Players?.FirstOrDefault(x => x.Alias.Equals(alias));
             //seen before the match started, but not in it
@@ -180,6 +184,7 @@ internal class CrystallineConflictReplayView {
                 Job = player.Job,
                 Friendly = player.Team == _leftTeam,
                 Local = match.LocalPlayer is not null && match.LocalPlayer.Equals(player.Alias),
+                LeftAt = left.Any(x => x.Player.Alias.Equals(player.Alias)) ? samples[^1].Time : null,
                 MaxHp = replay.MaxHp.TryGetValue(alias, out uint maxHp) ? maxHp : 0,
                 Samples = samples,
                 LimitGauge = LimitGaugeTrack.Read(replay.LimitGauge?.GetValueOrDefault(alias)),
@@ -379,6 +384,8 @@ internal class CrystallineConflictReplayView {
         var (x, z, rotation) = ReplayRecorder.Interpolate(track.Samples, index, _time);
         return (new(x, z), rotation, track.Samples[index]);
     }
+
+    private bool HasLeft(Track track) => _time > track.LeftAt;
 
     //0-1, null if not recorded
     private float? LimitGaugeOf(Track track) {
@@ -590,12 +597,13 @@ internal class CrystallineConflictReplayView {
         float iconHeight = Math.Clamp(radius * 1.152f, 14.4f * ImGuiHelpers.GlobalScale, 20.4f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
-        //draw the selected player on top
-        foreach(var track in _tracks.OrderBy(x => x == _selected)) {
+        //draw the selected player on top, and those who left below the rest
+        foreach(var track in _tracks.OrderBy(x => x == _selected).ThenByDescending(HasLeft)) {
             if(StateOf(track) is not { } state) continue;
             var point = ToScreen(state.Position);
             var sample = state.Sample;
-            bool dead = sample.Hp == 0;
+            bool gone = HasLeft(track);
+            bool dead = gone || sample.Hp == 0;
             float distance = Vector2.Distance(point, io.MousePos);
             if(distance < clickedDistance) {
                 clicked = track;
@@ -621,7 +629,13 @@ internal class CrystallineConflictReplayView {
             drawList.AddCircle(point, radius, marked ? highlight : 0xFF000000, 24, marked ? 2.5f : 1.5f);
             if(track == _selected) drawList.AddCircle(point, radius + 4f, highlight, 24, 1.5f);
 
-            if(!dead && track.MaxHp > 0) {
+            if(gone) {
+                float fontSize = NameFontSize * ImGuiHelpers.GlobalScale;
+                var textSize = ImGui.CalcTextSize("Left") * (fontSize / ImGui.GetFontSize());
+                Vector2 textPosition = point - textSize / 2f;
+                foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, textPosition + offset, 0xFF000000, "Left");
+                drawList.AddText(ImGui.GetFont(), fontSize, textPosition, 0xFFFFFFFF, "Left");
+            } else if(!dead && track.MaxHp > 0) {
                 //HP and shield, MP, limit gauge
                 var gauge = LimitGaugeOf(track);
                 float gaugeHeight = gauge != null ? 3f : 0;
@@ -647,7 +661,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(barMin, barMin + new Vector2(width * kept, 2f), LimitGaugeColor(kept));
             }
             if(_showNames || marked) {
-                string name = dead ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
+                string name = dead && !gone ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
                 float fontSize = NameFontSize * ImGuiHelpers.GlobalScale;
                 var textSize = ImGui.CalcTextSize(name) * (fontSize / ImGui.GetFontSize());
                 Vector2 textPosition = point + new Vector2(-textSize.X / 2f, radius + 2f);
@@ -1164,7 +1178,8 @@ internal class CrystallineConflictReplayView {
         foreach(var track in _tracks) {
             var state = StateOf(track);
             var sample = state?.Sample ?? default;
-            bool dead = state == null || sample.Hp == 0;
+            bool gone = HasLeft(track);
+            bool dead = gone || state == null || sample.Hp == 0;
             var origin = ImGui.GetCursorScreenPos();
             float width = ImGui.GetContentRegionAvail().X;
             if(ImGui.InvisibleButton($"##roster{track.Alias.FullName}", new(width, rowHeight))) {
@@ -1173,7 +1188,8 @@ internal class CrystallineConflictReplayView {
             bool hovered = ImGui.IsItemHovered();
             var teamColor = track.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam;
             var background = teamColor;
-            background.W = dead ? 0.12f : 0.3f;
+            if(gone) background = new(0.33f, 0.33f, 0.33f, 0.3f);
+            else background.W = dead ? 0.12f : 0.3f;
             drawList.AddRectFilled(origin, origin + new Vector2(width, rowHeight - 2f), ImGui.GetColorU32(background));
             if(track == _selected) {
                 drawList.AddRect(origin, origin + new Vector2(width, rowHeight - 2f), ImGui.GetColorU32(_plugin.Configuration.Colors.CCLocalPlayer));
@@ -1185,7 +1201,7 @@ internal class CrystallineConflictReplayView {
             float left = origin.X + iconSize + 8f;
             float right = origin.X + width - 4f;
             uint textColor = track.Local ? ImGui.GetColorU32(_plugin.Configuration.Colors.CCLocalPlayer) : (dead ? 0xFF909090 : 0xFFFFFFFF);
-            string hpText = dead ? "KO" : $"{sample.Hp / 1000f:0.0}k";
+            string hpText = gone ? "Left" : dead ? "KO" : $"{sample.Hp / 1000f:0.0}k";
             float hpLeft = right - ImGui.CalcTextSize(hpText).X;
             var icons = dead ? [] : IconsOver(track);
             float iconHeight = 18f * ImGuiHelpers.GlobalScale;
@@ -1197,7 +1213,7 @@ internal class CrystallineConflictReplayView {
             drawList.PushClipRect(new(left, origin.Y), new(iconsLeft - 2f, origin.Y + rowHeight), true);
             drawList.AddText(new(left, origin.Y + 1f), textColor, track.Alias.Name);
             drawList.PopClipRect();
-            drawList.AddText(new(hpLeft, origin.Y + 1f), dead ? Red : 0xFFFFFFFF, hpText);
+            drawList.AddText(new(hpLeft, origin.Y + 1f), dead && !gone ? Red : 0xFFFFFFFF, hpText);
             if(!dead && track.MaxHp > 0) {
                 float barTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale;
                 float barWidth = right - left;
@@ -1211,7 +1227,7 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(new(left, barTop), new(left + barWidth * Math.Clamp(sample.Shield / 100f, 0, 1), barTop + 1.5f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(new(left, barTop + 5f), new(left + barWidth * Math.Clamp(sample.Mp / 10000f, 0, 1), barTop + 7f), 0xFFC5D322);
-            } else if(dead && LimitGaugeOf(track) is { } kept) {
+            } else if(dead && !gone && LimitGaugeOf(track) is { } kept) {
                 float gaugeTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale + 8f;
                 drawList.AddRectFilled(new(left, gaugeTop), new(right, gaugeTop + 2f), 0xB0000000);
                 drawList.AddRectFilled(new(left, gaugeTop), new(left + (right - left) * kept, gaugeTop + 2f), LimitGaugeColor(kept));
@@ -1225,7 +1241,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_guardActionIcon), min, max, Vector2.Zero, Vector2.One, dead || cooling ? 0xFF585858 : 0xFFFFFFFF);
                 if(cooling) DrawIconSeconds(drawList, min.X, max, 12f, cooldown);
                 if(hovered && mouse.X >= min.X && mouse.X < max.X && mouse.Y <= max.Y + 3f) {
-                    string guardState = dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
+                    string guardState = gone ? "Left the match." : dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
                     ImGuiHelper.WrappedTooltip($"Guard cooldown: Guard can be used every {ReplayStatusData.GuardCooldown:0}s. A knockout resets it. {guardState}");
                 }
             }
