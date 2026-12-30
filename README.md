@@ -27,7 +27,7 @@ If you already use the official plugin, your match history and settings are copi
 | `/pvpplusconfig` | Settings |
 
 ## Replays
-Open a Crystalline Conflict match and go to the **Replay** tab. It shows all ten players on the map with their HP, MP and limit gauge, along with the crystal, medicine kits and arena events. Buffs like Guard and any crowd control show as icons with the seconds left.
+Open a Crystalline Conflict match and go to the **Replay** tab. It shows all ten players on the map with their HP, MP and limit gauge, along with the crystal, medicine kits and arena events. Buffs like Guard and any crowd control show as icons with the seconds left. The player list also shows whether Guard is up, or the seconds until it is.
 
 **2D** shows the real arena from above and **Simple 2D** the game's map. Scroll to zoom, drag to move, and click a player to select them. In the **Timeline** tab, clicking a time opens the replay at that moment.
 

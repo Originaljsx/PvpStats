@@ -25,6 +25,19 @@ public class ReplayStatusTests {
         Assert.Equal([(Stun, 10f, 10.2f, 13f), (Stun, 12f, 12f, 14f)], Of(tracker));
     }
 
+    private static List<ReplayCodec.PlayerSample> Hp(params (float Time, uint Hp)[] samples) => [.. samples.Select(x => new ReplayCodec.PlayerSample(x.Time, 0, 0, 0, x.Hp, 0, 0))];
+
+    [Fact]
+    public void Guard_is_up_again_after_30s_or_a_knockout() {
+        Assert.Equal([(10f, 40f), (40f, 70f)], ReplayStatusData.GuardCooldowns([40f, 10f], Hp((9f, 100))));
+        Assert.Equal([(10f, 12f), (35f, 65f)], ReplayStatusData.GuardCooldowns([10f, 35f], Hp((5f, 0), (9f, 100), (12f, 0), (20f, 100))));
+    }
+
+    [Fact]
+    public void Ending_Guard_early_by_pressing_it_again_is_not_another_use() {
+        Assert.Equal([(10f, 40f)], ReplayStatusData.GuardCooldowns([10f, 12.5f], []));
+    }
+
     [Fact]
     public void Starts_again_when_a_status_is_refreshed() {
         ReplayStatusTracker tracker = new();

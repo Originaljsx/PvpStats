@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the crystal has its closed shape and bright blue glow, like in a match.\n* Replay: buff and debuff icons over players are 20% bigger again.",
+  "Changelog": "* Replay: the player list always shows Guard, greyed out with the seconds left while it's on cooldown.",
   "Tags": [
     "pvp",
     "statistics"

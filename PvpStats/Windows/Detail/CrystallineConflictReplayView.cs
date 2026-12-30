@@ -51,6 +51,8 @@ internal class CrystallineConflictReplayView {
         //casting Standard-issue Elixir
         public List<(float From, float To)> Elixirs = [];
         public List<ReplayGuard> Guards = [];
+        //null if not recorded
+        public List<(float Start, float End)>? GuardCooldowns;
         public List<ReplayStatus> Statuses = [];
     }
 
@@ -87,6 +89,8 @@ internal class CrystallineConflictReplayView {
     private readonly uint _miniIcon;
     private readonly uint _guardIcon;
     private readonly uint _guardHalvedIcon;
+    //the action's, for the cooldown
+    private readonly uint _guardActionIcon;
     //status id -> icon
     private readonly Dictionary<uint, uint> _statusIcons = [];
     //icon -> tooltip
@@ -158,6 +162,7 @@ internal class CrystallineConflictReplayView {
                 LimitGauge = LimitGaugeTrack.Read(replay.LimitGauge?.GetValueOrDefault(alias)),
                 Elixirs = [.. (replay.Elixirs ?? []).Where(x => x.Player == alias).Select(x => (x.Start, x.End))],
                 Guards = [.. (replay.Guards ?? []).Where(x => x.Player == alias)],
+                GuardCooldowns = GuardStarts(alias) is { } starts ? ReplayStatusData.GuardCooldowns(starts, samples) : null,
                 Statuses = [.. (replay.Statuses ?? []).Where(x => x.Player == alias)],
             });
         }
@@ -235,6 +240,7 @@ internal class CrystallineConflictReplayView {
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
+        _guardActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guard)?.Icon ?? 0;
         _iconTips[_kitIcon] = "Standard-issue Elixir: Restores HP and MP to maximum when the cast finishes.";
         var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
         var arena = MatchHelper.GetArena(match.TerritoryId);
@@ -279,6 +285,12 @@ internal class CrystallineConflictReplayView {
                 _mapOffset = new(map.Value.OffsetX, map.Value.OffsetY);
             }
         }
+    }
+
+    //older recordings only have Guards in the timeline
+    private IEnumerable<float>? GuardStarts(string alias) {
+        if(_timeline.Replay?.Guards is { } guards) return guards.Where(x => x.Player == alias).Select(x => x.Start);
+        return _timeline.KeyActions?.Where(x => x.Actor == alias && KeyActionData.GuardActions.Contains(x.ActionId)).Select(x => (float)(x.Timestamp - _start).TotalSeconds);
     }
 
     //of the players who got the boost, the one closest to the feather. older recordings don't have feather positions
@@ -934,17 +946,23 @@ internal class CrystallineConflictReplayView {
 
     private void DrawIconRow(ImDrawListPtr drawList, Vector2 bottomLeft, float height, float textSize, List<(uint Icon, float Aspect, float Left)> icons) {
         float x = bottomLeft.X;
-        float fontSize = textSize * ImGuiHelpers.GlobalScale;
         foreach(var (icon, aspect, left) in icons) {
             Vector2 min = new(x, bottomLeft.Y - height), max = new(x + aspect * height, bottomLeft.Y);
             drawList.AddImage(_plugin.WindowManager.GetTextureHandle(icon), min, max);
-            string text = Math.Max(1, (int)MathF.Ceiling(left - 0.05f)).ToString();
-            var bounds = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
-            Vector2 position = new((min.X + max.X - bounds.X) / 2f, max.Y - bounds.Y + ImGuiHelpers.GlobalScale);
-            foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, position + offset, 0xFF000000, text);
-            drawList.AddText(ImGui.GetFont(), fontSize, position, 0xFFFFFFFF, text);
+            DrawIconSeconds(drawList, min.X, max, textSize, left);
             x = max.X + 1f;
         }
+    }
+
+    private static string SecondsText(float left) => Math.Max(1, (int)MathF.Ceiling(left - 0.05f)).ToString();
+
+    private static void DrawIconSeconds(ImDrawListPtr drawList, float iconLeft, Vector2 iconMax, float textSize, float seconds) {
+        float fontSize = textSize * ImGuiHelpers.GlobalScale;
+        string text = SecondsText(seconds);
+        var bounds = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
+        Vector2 position = new((iconLeft + iconMax.X - bounds.X) / 2f, iconMax.Y - bounds.Y + ImGuiHelpers.GlobalScale);
+        foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, position + offset, 0xFF000000, text);
+        drawList.AddText(ImGui.GetFont(), fontSize, position, 0xFFFFFFFF, text);
     }
 
     //match gauge, same layout as in game
@@ -1096,7 +1114,11 @@ internal class CrystallineConflictReplayView {
             float hpLeft = right - ImGui.CalcTextSize(hpText).X;
             var icons = dead ? [] : IconsOver(track);
             float iconHeight = 18f * ImGuiHelpers.GlobalScale;
-            float iconsLeft = icons.Count > 0 ? hpLeft - 4f - IconRowWidth(iconHeight, icons) : hpLeft;
+            //the HP's width changes, the icon stays in place
+            float guardRight = right - ImGui.CalcTextSize("00.0k").X - 4f;
+            bool showGuard = track.GuardCooldowns != null && _guardActionIcon != 0;
+            float guardLeft = showGuard ? guardRight - iconHeight : hpLeft;
+            float iconsLeft = icons.Count > 0 ? guardLeft - (showGuard ? 3f : 4f) - IconRowWidth(iconHeight, icons) : guardLeft;
             drawList.PushClipRect(new(left, origin.Y), new(iconsLeft - 2f, origin.Y + rowHeight), true);
             drawList.AddText(new(left, origin.Y + 1f), textColor, track.Alias.Name);
             drawList.PopClipRect();
@@ -1121,12 +1143,23 @@ internal class CrystallineConflictReplayView {
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
             var mouse = ImGui.GetIO().MousePos;
+            if(showGuard) {
+                float cooldown = track.GuardCooldowns!.Find(x => _time >= x.Start && _time < x.End) is { End: > 0 } used ? used.Start + ReplayStatusData.GuardCooldown - _time : 0;
+                bool cooling = !dead && cooldown > 0;
+                Vector2 min = new(guardLeft, origin.Y), max = new(guardRight, origin.Y + iconHeight);
+                drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_guardActionIcon), min, max, Vector2.Zero, Vector2.One, dead || cooling ? 0xFF585858 : 0xFFFFFFFF);
+                if(cooling) DrawIconSeconds(drawList, min.X, max, 12f, cooldown);
+                if(hovered && mouse.X >= min.X && mouse.X < max.X && mouse.Y <= max.Y + 3f) {
+                    string guardState = dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
+                    ImGuiHelper.WrappedTooltip($"Guard cooldown: Guard can be used every {ReplayStatusData.GuardCooldown:0}s. A knockout resets it. {guardState}");
+                }
+            }
             if(hovered && mouse.Y <= origin.Y + iconHeight + 3f) {
                 float x = iconsLeft;
                 foreach(var (statusIcon, aspect, seconds) in icons) {
                     float next = x + aspect * iconHeight + 1f;
                     if(mouse.X >= x && mouse.X < next && _iconTips.TryGetValue(statusIcon, out string? tip)) {
-                        ImGuiHelper.WrappedTooltip($"{tip} {Math.Max(1, (int)MathF.Ceiling(seconds - 0.05f))}s left.");
+                        ImGuiHelper.WrappedTooltip($"{tip} {SecondsText(seconds)}s left.");
                     }
                     x = next;
                 }
