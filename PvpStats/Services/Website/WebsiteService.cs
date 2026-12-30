@@ -30,7 +30,7 @@ internal sealed class WebsiteService : IDisposable {
     //shown in the settings
     internal string Status { get; private set; } = "";
     internal int Unsent { get; private set; }
-    //characters with ranked matches. Page is null until verified
+    //the logged in character and any with ranked matches. Page is null until verified
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
     //the last checked character, if the Lodestone search didn't have it
     internal PlayerAlias? NotFound { get; private set; }
@@ -221,6 +221,8 @@ internal sealed class WebsiteService : IDisposable {
         var matches = await Matches();
         var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
+        //no matches here yet after a name change or on a new computer
+        if(_plugin.GameState.CurrentPlayer is { } current && !played.Any(x => x.Equals(current))) played.Insert(0, current);
         Characters = played.Select(x => (x, (string?)null)).ToList();
         //never opted in, so there's nothing to tell the website
         if(_plugin.Configuration.ShareMatchesCC != true && _plugin.Configuration.WebsiteToken == null) return;

@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Settings > Website: if Check can't find your character because it's hidden from the Lodestone search, you can paste the link to its Lodestone page.",
+  "Changelog": "* Settings > Website: the character you're logged in to is always listed, so you can verify it after a name change or on a new computer before playing a match.",
   "Tags": [
     "pvp",
     "statistics"
