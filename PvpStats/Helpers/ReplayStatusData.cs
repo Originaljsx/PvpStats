@@ -1,3 +1,4 @@
+using PvpStats.Types.Match.Timeline;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,6 +39,19 @@ public static class ReplayStatusData {
         (1345, null), //Bind
         (1344, null), //Heavy
     ];
+
+    //from the green orbs on Cloud Nine and the bomb orbs on Volcanic Heart
+    public const uint SwiftSprint = 4385;
+    public const uint Hardcore = 2994;
+    public const int HardcoreStacks = 10;
+
+    //each orb starts it over with one more stack
+    internal static int StacksAt(List<ReplayStatus> statuses, uint id, float time) {
+        var seen = statuses.Where(x => x.Id == id && x.Start <= time).OrderByDescending(x => x.Start).ToList();
+        int stacks = Math.Min(1, seen.Count);
+        while(stacks > 0 && stacks < seen.Count && stacks < HardcoreStacks && seen[stacks].End > seen[stacks - 1].Start - 0.7f) stacks++;
+        return stacks;
+    }
 
     //when each Guard was used and when it was up again. a knockout resets it, seen in the logs
     internal static List<(float Start, float End)> GuardCooldowns(IEnumerable<float> starts, List<ReplayCodec.PlayerSample> samples) {

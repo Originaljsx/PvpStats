@@ -25,6 +25,19 @@ public class ReplayStatusTests {
         Assert.Equal([(Stun, 10f, 10.2f, 13f), (Stun, 12f, 12f, 14f)], Of(tracker));
     }
 
+    [Fact]
+    public void Counts_a_stack_of_Hardcore_for_each_orb() {
+        ReplayStatusTracker tracker = new();
+        for(int i = 0; i < 100; i++) {
+            float time = 10f + i * 0.2f;
+            float until = time >= 15f ? 45f : 40f;
+            if(time < 24.9f || time > 26f) tracker.See("a", time, [(ReplayStatusData.Hardcore, until - time)]);
+            else tracker.See("a", time, []);
+        }
+        var statuses = tracker.Copy();
+        Assert.Equal([0, 1, 2, 1], new[] { 9f, 12f, 20f, 27f }.Select(x => ReplayStatusData.StacksAt(statuses, ReplayStatusData.Hardcore, x)));
+    }
+
     private static List<ReplayCodec.PlayerSample> Hp(params (float Time, uint Hp)[] samples) => [.. samples.Select(x => new ReplayCodec.PlayerSample(x.Time, 0, 0, 0, x.Hp, 0, 0))];
 
     [Fact]

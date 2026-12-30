@@ -29,8 +29,8 @@ internal class CrystallineConflictReplayView {
         ["sabotender"] = (3f, 4.04f),
         ["acutender"] = (3.6f, 7.3f),
         ["bomb"] = (5.4f, 4.98f),
-        ["bomborb"] = (4.6f, 4.4f),
-        ["feather"] = (8f, 7.85f),
+        ["bomborb"] = (3f, 3.55f),
+        ["feather"] = (6.4f, 6.28f),
         ["tornado"] = (9.2f, 9.06f),
         ["swiftorb"] = (4.6f, 4.4f),
         ["gold"] = (3.8f, 3.42f),
@@ -49,6 +49,7 @@ internal class CrystallineConflictReplayView {
     private const float CrystalPixels = 30f;
     //pickups, since there can be many at once
     private const float PickupPixels = 28f;
+    private const float FeatherPixels = 38f;
     //radians a second
     private const float TornadoSpin = 6f;
     private static readonly string[] ViewLabels = ["2D", "Simple 2D"];
@@ -66,6 +67,8 @@ internal class CrystallineConflictReplayView {
         public List<LimitGaugeTrack.Sample> LimitGauge = [];
         //shrunk by the Onmyoji
         public List<(float From, float To)> Minis = [];
+        //caught a feather
+        public List<(float From, float To)> Boosts = [];
         //casting Standard-issue Elixir
         public List<(float From, float To)> Elixirs = [];
         public List<ReplayGuard> Guards = [];
@@ -220,13 +223,14 @@ internal class CrystallineConflictReplayView {
         _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && PersistentAreaEffectData.Circles.ContainsKey(x.Id)).OrderByDescending(x => PersistentAreaEffectData.Circles[x.Id].Radius));
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
-            if(arenaEvent.Kind == ArenaEventKind.Onmyojutsu) {
-                float from = (float)(arenaEvent.Timestamp - replay.Start).TotalSeconds;
+            bool mini = arenaEvent.Kind == ArenaEventKind.Onmyojutsu;
+            if(mini || arenaEvent.Kind == ArenaEventKind.Turbulence) {
+                float from = (float)(arenaEvent.Timestamp - replay.Start).TotalSeconds + (mini ? 0f : ArenaEventData.BlackfeatherDelay);
                 foreach(var track in _tracks.Where(x => arenaEvent.Players.Contains(x.Alias.FullName))) {
                     //also ends on death
                     int knockout = track.Samples.FindIndex(x => x.Time > from && x.Hp == 0);
-                    float to = from + ArenaEventData.MiniSeconds;
-                    track.Minis.Add((from, knockout < 0 ? to : Math.Min(to, track.Samples[knockout].Time)));
+                    float to = from + (mini ? ArenaEventData.MiniSeconds : ArenaEventData.BlackfeatherSeconds);
+                    (mini ? track.Minis : track.Boosts).Add((from, knockout < 0 ? to : Math.Min(to, track.Samples[knockout].Time)));
                 }
             }
         }
@@ -251,6 +255,9 @@ internal class CrystallineConflictReplayView {
         _guardIcon = StatusIcon(MitigationData.Guard);
         _guardHalvedIcon = StatusIcon(MitigationData.GuardHalved);
         foreach(var (id, _) in ReplayStatusData.Statuses) _statusIcons[id] = StatusIcon(id);
+        _statusIcons[ReplayStatusData.SwiftSprint] = StatusIcon(ReplayStatusData.SwiftSprint);
+        uint hardcore = _statusIcons[ReplayStatusData.Hardcore] = StatusIcon(ReplayStatusData.Hardcore);
+        for(uint i = 1; i < ReplayStatusData.HardcoreStacks; i++) _iconTips[hardcore + i] = _iconTips.GetValueOrDefault(hardcore, "");
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
@@ -664,6 +671,7 @@ internal class CrystallineConflictReplayView {
         var (least, pixels) = name switch {
             "crystal" => (CrystalScale, CrystalPixels),
             "bomborb" or "swiftorb" or "gold" => (1f, PickupPixels),
+            "feather" => (1f, FeatherPixels),
             //never bigger than their picture
             "seraph" or "bishop" => (1f, 0f),
             _ => (1f, ModelPixels),
@@ -986,6 +994,15 @@ internal class CrystallineConflictReplayView {
         if(_showArena) {
             foreach(var (from, to) in track.Minis) {
                 if(_time >= from && _time < to) icons.Add((_miniIcon, statusAspect, from + ArenaEventData.MiniSeconds - _time));
+            }
+            foreach(var (from, to) in track.Boosts) {
+                if(_time >= from && _time < to) icons.Add((_windIcon, statusAspect, from + ArenaEventData.BlackfeatherSeconds - _time));
+            }
+            foreach(var id in new[] { ReplayStatusData.SwiftSprint, ReplayStatusData.Hardcore }) {
+                if(track.Statuses.FindLast(x => x.Id == id && _time >= x.Start && _time < x.End + (float)ReplayRecorder.Interval) is not { } status || _statusIcons[id] == 0) continue;
+                //there's an icon for each number of stacks
+                uint icon = _statusIcons[id] + (id == ReplayStatusData.Hardcore ? (uint)ReplayStatusData.StacksAt(track.Statuses, id, _time) - 1 : 0);
+                icons.Add((icon, statusAspect, status.Until - _time));
             }
         }
         foreach(var (from, to) in track.Elixirs) {

@@ -165,6 +165,10 @@ public static class ArenaEventData {
     public const float MiniSeconds = 15f;
     public const uint HeatWave = 3754;
     public const uint BlackfeatherBoost = 2995;
+    //also ends on death
+    public const float BlackfeatherSeconds = 30f;
+    //from the launch to getting it
+    public const float BlackfeatherDelay = 2f;
 
     //bombs or feathers seen within this time are the same event
     public const double WaveSeconds = 100;
