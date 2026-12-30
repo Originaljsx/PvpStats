@@ -144,11 +144,21 @@ public class WebsiteUploadTests {
         Same("240", sent.GetProperty("durationS"));
         Same("\"Astra\"", sent.GetProperty("winner"));
         Same("""{"Astra":100,"Umbra":43.7}""", sent.GetProperty("progress"));
-        Assert.Equal("""{"name":"Test Alfa","world":"Siren","rankAfter":{"tier":6,"riser":null,"stars":null,"credit":1234}}""", sent.GetProperty("uploader").GetRawText());
+        Assert.Equal("""{"name":"Test Alfa","world":"Siren","rankAfter":{"tier":6,"riser":null,"stars":null,"credit":1234},"rankBefore":{"tier":5,"riser":1,"stars":2,"credit":0}}""", sent.GetProperty("uploader").GetRawText());
         Assert.Equal(10, sent.GetProperty("players").GetArrayLength());
         Assert.Equal("""{"name":"Test Bravo","world":"Siren","team":"Astra","job":"WHM","tier":5,"riser":2,"kills":1,"deaths":1,"assists":5,"damageDealt":500001,"damageTaken":400001,"hpRestored":300001,"crystalS":11,"advanced":null}""",
             sent.GetProperty("players")[1].GetRawText());
         Same("[]", sent.GetProperty("left"));
+    }
+
+    [Fact]
+    public void Sends_the_rank_before_an_uploaded_match() {
+        var match = SampleMatch.Create();
+        Assert.Equal("""{"map":"CloudNine","endedAt":"2026-12-01T12:04:00.000Z","durationS":240,"damageDealt":500000,"damageTaken":400000,"hpRestored":300000,"rankBefore":{"tier":5,"riser":1,"stars":2,"credit":0}}""",
+            JsonSerializer.Serialize(WebsiteMatch.RankBefore(match)));
+        match.PostMatch!.RankBefore = null;
+        Assert.Null(WebsiteMatch.RankBefore(match));
+        Assert.Equal(JsonValueKind.Null, Send(match).GetProperty("uploader").GetProperty("rankBefore").ValueKind);
     }
 
     [Fact]

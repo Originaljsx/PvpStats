@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: fixed uploads being refused on PCs set to Finnish, Danish and a few other regions.\n* Website: the settings now say when the website refuses matches, and why.",
+  "Changelog": "* Website: uploads your rank before each match as well as after it. Matches you already uploaded get it automatically.",
   "Tags": [
     "pvp",
     "statistics"

@@ -28,7 +28,6 @@ internal static class WebsiteMatch {
         var post = match.PostMatch!;
         var rows = post.Teams.Values.SelectMany(x => x.PlayerStats).ToList();
         var left = Left(match);
-        var after = post.RankAfter;
         List<PlayerAlias> everyone = [.. rows.Select(x => x.Player!), .. left.Select(x => x.Player.Alias)];
         return new {
             clientId = match.Id.ToString(),
@@ -38,7 +37,7 @@ internal static class WebsiteMatch {
             gameVersion = match.GameVersion,
             //the website prefers details from the newest version
             pluginVersion = match.PluginVersion,
-            endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
+            endedAt = EndedAt(match),
             durationS = Seconds(post.MatchDuration),
             winner = TeamName(post.MatchWinner) ?? TeamName(match.MatchWinner),
             progress = new {
@@ -48,12 +47,8 @@ internal static class WebsiteMatch {
             uploader = new {
                 name = match.LocalPlayer!.Name,
                 world = match.LocalPlayer.HomeWorld,
-                rankAfter = after == null ? null : new {
-                    tier = (int)after.Tier,
-                    riser = after.Riser,
-                    stars = after.Stars,
-                    credit = after.Credit,
-                },
+                rankAfter = Rank(post.RankAfter),
+                rankBefore = Rank(post.RankBefore),
             },
             replay = WebsiteDetails.Replay(match, timeline, everyone),
             timeline = events ? WebsiteTimeline.Create(match, timeline, everyone) : null,
@@ -83,6 +78,33 @@ internal static class WebsiteMatch {
             }).ToArray(),
         };
     }
+
+    //adds the rank before the match to one that was uploaded without it. the website finds the match by the player's scores
+    //null if there's nothing to add
+    public static object? RankBefore(CrystallineConflictMatch match) {
+        var post = match.PostMatch!;
+        var row = post.Teams.Values.SelectMany(x => x.PlayerStats).FirstOrDefault(x => x.Player!.Equals(match.LocalPlayer!));
+        if(post.RankBefore == null || row == null) return null;
+        return new {
+            map = match.Arena.ToString(),
+            endedAt = EndedAt(match),
+            durationS = Seconds(post.MatchDuration),
+            damageDealt = row.DamageDealt,
+            damageTaken = row.DamageTaken,
+            hpRestored = row.HPRestored,
+            rankBefore = Rank(post.RankBefore),
+        };
+    }
+
+    private static object? Rank(PlayerRank? rank) => rank == null ? null : new {
+        tier = (int)rank.Tier,
+        riser = rank.Riser,
+        stars = rank.Stars,
+        credit = rank.Credit,
+    };
+
+    private static string EndedAt(CrystallineConflictMatch match) =>
+        match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
     //leavers aren't on the scoreboard, so fill the open slots with players seen at the start
     private static List<(CrystallineConflictTeamName Team, CrystallineConflictPlayer Player)> Left(CrystallineConflictMatch match) {

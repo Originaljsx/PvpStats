@@ -23,6 +23,8 @@ public record WebsiteResult(string? ClientId, string Status, string? Reason);
 public sealed class WebsiteClient : IDisposable {
     //matches per request. the website allows 50, but replays make them large
     public const int BatchSize = 20;
+    //the website allows 1000
+    public const int RankBatchSize = 500;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     //the web defaults would camelCase dictionary keys
@@ -48,6 +50,11 @@ public sealed class WebsiteClient : IDisposable {
 
     public async Task<List<WebsiteResult>> Upload(string token, IEnumerable<object> matches, CancellationToken cancel) =>
         (await Send<UploadAnswer>(HttpMethod.Post, "/api/v1/matches", token, new { matches = matches.ToArray() }, cancel)).Results;
+
+    //ranks before matches that were already uploaded
+    public async Task UploadRanks(string token, IEnumerable<object> matches, CancellationToken cancel) {
+        using var response = await Request(HttpMethod.Post, "/api/v1/ranks", token, new { matches = matches.ToArray() }, cancel);
+    }
 
     public Task<WebsiteAccount> Account(string token, CancellationToken cancel) =>
         Send<WebsiteAccount>(HttpMethod.Get, "/api/v1/me", token, null, cancel);

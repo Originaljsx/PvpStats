@@ -218,7 +218,25 @@ internal sealed class WebsiteService : IDisposable {
             Status = $"Uploaded {sent} {(sent == 1 ? "match" : "matches")}.";
             if(refused > 0) Status += $" The website refused {refused} ({reason}).";
         }
+        await SendRanksBefore(client);
         await Load(client);
+    }
+
+    //once per install, for matches uploaded by older versions. if it fails, it's tried again after the next match
+    private async Task SendRanksBefore(WebsiteClient client) {
+        if(_plugin.Configuration.RanksBeforeSent || _plugin.Configuration.WebsiteToken is not { } token) return;
+        var matches = (await Matches()).Where(x => x.IsShared).Select(WebsiteMatch.RankBefore).OfType<object>().ToList();
+        try {
+            foreach(var batch in matches.Chunk(WebsiteClient.RankBatchSize)) {
+                if(_plugin.Configuration.ShareMatchesCC != true) return;
+                await client.UploadRanks(token, batch, _cancel.Token);
+            }
+        } catch(WebsiteException e) when(e.Status != HttpStatusCode.Unauthorized) {
+            _plugin.Log.Warning($"Website: couldn't send the ranks before older matches: {e.Message}");
+            return;
+        }
+        _plugin.Configuration.RanksBeforeSent = true;
+        Save();
     }
 
     private async Task Load(WebsiteClient client) {

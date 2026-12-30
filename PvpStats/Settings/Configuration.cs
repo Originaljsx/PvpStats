@@ -46,6 +46,8 @@ public class Configuration : IPluginConfiguration {
     public string? WebsiteToken { get; set; }
     //last value of ShareMatchesCC sent to the website. null = on, the website's default
     public bool? WebsiteSharing { get; set; }
+    //uploads before 2.8.0.55 didn't have the rank before the match. true once those were added
+    public bool RanksBeforeSent { get; set; }
     //override for testing, not in the UI
     public string? WebsiteAddress { get; set; }
 
