@@ -3,6 +3,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using PvpStats.Helpers;
+using PvpStats.Types.Action;
 using PvpStats.Types.Match;
 using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
@@ -34,6 +35,7 @@ internal class CrystallineConflictReplayView {
         ["swiftorb"] = (4.6f, 4.4f),
         ["gold"] = (3.8f, 3.42f),
         ["geyser"] = (12.4f, 12.32f),
+        ["chocobastion"] = (18f, 18f),
     };
     //zoomed out, they're drawn bigger than they are, up to this many pixels
     private const float ModelPixels = 48f;
@@ -134,6 +136,8 @@ internal class CrystallineConflictReplayView {
     private bool _showNames = true;
     private bool _showKits = true;
     private bool _showArena = true;
+    private bool _showLimitBreaks = true;
+    private bool _showAbilities = true;
     private bool _showStatuses = true;
     private bool _follow;
     private Track? _selected;
@@ -415,12 +419,22 @@ internal class CrystallineConflictReplayView {
         ImGui.SameLine();
         if(_hasStatuses) {
             ImGui.Checkbox("Buffs and CC", ref _showStatuses);
-            ImGuiHelper.WrappedTooltip("Guard, Chiten, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.");
+            ImGuiHelper.WrappedTooltip("Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.");
             ImGui.SameLine();
         }
-        if(_markers.Count > 0 || _heatWaves.Count > 0) {
+        if(_circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
+            ImGui.Checkbox("LBs", ref _showLimitBreaks);
+            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left.");
+            ImGui.SameLine();
+        }
+        if(_circles.Any(x => !PersistentAreaEffectData.IsLimitBreak(x.Id))) {
+            ImGui.Checkbox("Abilities", ref _showAbilities);
+            ImGuiHelper.WrappedTooltip("The circles of Seraph, Bishop Autoturret, Doton and Salted Earth, with the seconds left.");
+            ImGui.SameLine();
+        }
+        if(_markers.Any(x => x.Kind != ReplayMarkerKind.LimitCircle) || _heatWaves.Count > 0) {
             ImGui.Checkbox("Events", ref _showArena);
-            ImGuiHelper.WrappedTooltip("The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures, and the circles of Mesotes, Advent of Chocobastion, Seraph, Bishop Autoturret, Doton and Salted Earth. A number is the seconds until it goes off.");
+            ImGuiHelper.WrappedTooltip("The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.");
             ImGui.SameLine();
         }
         if(_hasKits) {
@@ -555,7 +569,7 @@ internal class CrystallineConflictReplayView {
             }
         }
 
-        if(_showArena) DrawArena(drawList, ToScreen, zoom, hovered);
+        DrawArena(drawList, ToScreen, zoom, hovered);
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
@@ -732,6 +746,7 @@ internal class CrystallineConflictReplayView {
 
         //ground circles. largest first so small ones stay visible
         foreach(var marker in _circles) {
+            if(!(PersistentAreaEffectData.IsLimitBreak(marker.Id) ? _showLimitBreaks : _showAbilities)) continue;
             if(_time < marker.Start || _time >= marker.End) continue;
             var circle = PersistentAreaEffectData.Circles[marker.Id];
             bool friendly = marker.Player != null && (_tracks.FirstOrDefault(x => x.Alias.Equals(marker.Player))?.Friendly ?? false);
@@ -740,9 +755,12 @@ internal class CrystallineConflictReplayView {
             float r = zoom * circle.Radius;
             drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
             drawList.AddCircle(point, r, team | 0xFF000000, 64, 2.5f);
+            if(marker.Id == (uint)LimitBreak.AdventOfChocobastion) DrawModel(drawList, "chocobastion", point, 0, zoom);
             Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
             if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
         }
+
+        if(!_showArena) return;
 
         //geysers in the middle of the sandpits. healing circles are separate markers
         foreach(float start in _heatWaves) {

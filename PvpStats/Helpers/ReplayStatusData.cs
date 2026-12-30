@@ -22,6 +22,8 @@ public static class ReplayStatusData {
         (1302, 10f), //Hallowed Ground
         (3039, 10f), //Undead Redemption
         (1240, 4f), //Chiten
+        (3119, null), //Mesotes, on the sage's party inside
+        (3120, null), //Lype, on enemies inside. they can damage players with Mesotes
         (1301, null), //Covered, from Guardian. On the ally, the paladin has 1300
         (Paean, null),
         (WardensGrace, null),

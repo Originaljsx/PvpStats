@@ -13,6 +13,9 @@ public static class PersistentAreaEffectData {
     public const uint Doton = 29514;
     public const uint SaltedEarth = 29094;
 
+    //the rest are abilities
+    public static bool IsLimitBreak(uint id) => id is (uint)LimitBreak.Mesotes or (uint)LimitBreak.Mesotes2 or (uint)LimitBreak.AdventOfChocobastion;
+
     private static readonly Circle Mesotes = new("Mesotes", 5f, 15.1f, 3118, "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.");
 
     public static readonly Dictionary<uint, Circle> Circles = new() {

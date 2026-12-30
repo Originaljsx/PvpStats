@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: walls and rocks in the arena pictures face the right way.",
+  "Changelog": "* Replay: separate \"LBs\" and \"Abilities\" checkboxes. \"Events\" now only covers the arena's events.\n* Replay: the sage limit break shows its buff and debuff on players, in matches recorded from this version on.\n* Replay: Advent of Chocobastion is drawn with the game's own model.",
   "Tags": [
     "pvp",
     "statistics"
