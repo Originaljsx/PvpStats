@@ -25,10 +25,11 @@ public static class MitigationData {
     public const uint GuardIgnoredAbove = 1200;
 
     //invulnerabilities. the game reports 0 damage for these, so TypicalDamageData is used instead
-    //Mesotes only works against enemies without Lype
-    public static readonly IReadOnlySet<uint> Nullifying = new HashSet<uint> {
+    //Mesotes only works against enemies without Lype, so Hallowed Ground gets the credit if both are up
+    public static readonly uint[] Nullifying = [
+        1302, //Hallowed Ground
         3119, //Mesotes
-    };
+    ];
 
     //0 damage and flagged as invulnerable. fully absorbed or guarded hits are also 0 but have a different flag
     public static bool IsNullified(byte param0, uint amount) => amount == 0 && (param0 & 0x0F) == 0x01;
