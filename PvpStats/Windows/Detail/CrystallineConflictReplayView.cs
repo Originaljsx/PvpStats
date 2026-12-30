@@ -581,8 +581,10 @@ internal class CrystallineConflictReplayView {
             }
         }
 
-        DrawArena(drawList, ToScreen, zoom, hovered);
+        List<System.Action> onTop = [];
+        DrawArena(drawList, ToScreen, zoom, hovered, onTop);
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
+        foreach(var draw in onTop) draw();
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
         float iconHeight = Math.Clamp(radius * 1.152f, 14.4f * ImGuiHelpers.GlobalScale, 20.4f * ImGuiHelpers.GlobalScale);
@@ -723,7 +725,8 @@ internal class CrystallineConflictReplayView {
         return Vector2.Lerp(a, b, Math.Clamp((_time - path[last]) / MathF.Max(0.01f, span), 0, 1));
     }
 
-    private void DrawArena(ImDrawListPtr drawList, Func<Vector2, Vector2> toScreen, float zoom, bool canvasHovered) {
+    //onTop is for what goes over the kits
+    private void DrawArena(ImDrawListPtr drawList, Func<Vector2, Vector2> toScreen, float zoom, bool canvasHovered, List<System.Action> onTop) {
         float scale = ImGuiHelpers.GlobalScale;
         float small = Math.Clamp(zoom * 0.8f, 5f, 9f) * scale;
         float big = Math.Clamp(zoom * 1.2f, 8f, 13f) * scale;
@@ -905,16 +908,18 @@ internal class CrystallineConflictReplayView {
                     float launch = marker.Start + ArenaEventData.FeatherSeconds - _time;
                     //no path in older recordings
                     if(marker.Path == null) break;
-                    if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
-                        Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
-                    }
-                    Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                    onTop.Add(() => {
+                        Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                        if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
+                            Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
+                        }
+                    });
                     break;
                 case ReplayMarkerKind.Tornado:
                     Thing(marker.Kind, point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.", -_time * TornadoSpin);
                     break;
                 case ReplayMarkerKind.SwiftOrb:
-                    Thing(marker.Kind, point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s.");
+                    onTop.Add(() => Thing(marker.Kind, point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s."));
                     break;
                 case ReplayMarkerKind.Gold:
                     Thing(marker.Kind, point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");

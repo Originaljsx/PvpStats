@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: Volcanic Heart's red orbs and Cloud Nine's feather look like they do in the game, and the feather is 20% smaller.\n* Replay: players show an icon while they have the feather, a green orb or red orbs, in matches recorded from this version on.",
+  "Changelog": "* Replay: Cloud Nine's feather and green orbs are always drawn on top of the kits and other events.",
   "Tags": [
     "pvp",
     "statistics"
