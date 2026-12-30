@@ -3,6 +3,7 @@ using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace PvpStats.Services.Website;
@@ -37,7 +38,7 @@ internal static class WebsiteMatch {
             gameVersion = match.GameVersion,
             //the website prefers details from the newest version
             pluginVersion = match.PluginVersion,
-            endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            endedAt = match.MatchEndTime!.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
             durationS = Seconds(post.MatchDuration),
             winner = TeamName(post.MatchWinner) ?? TeamName(match.MatchWinner),
             progress = new {

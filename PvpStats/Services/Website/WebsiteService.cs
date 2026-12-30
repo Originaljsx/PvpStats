@@ -188,7 +188,8 @@ internal sealed class WebsiteService : IDisposable {
         }
         if(waiting.Count > 0) {
             var token = await Token(client);
-            int sent = 0;
+            int sent = 0, refused = 0;
+            string? reason = null;
             foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
                 //sharing was turned off in the meantime
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
@@ -206,6 +207,8 @@ internal sealed class WebsiteService : IDisposable {
                 }
                 foreach(var result in results.Where(x => x.Status == "rejected" && x.ClientId != null)) {
                     _refused.Add(result.ClientId!);
+                    refused++;
+                    reason ??= result.Reason;
                     _plugin.Log.Warning($"Website: refused match {result.ClientId}: {result.Reason}");
                 }
                 var accepted = results.Where(x => x.Status is "created" or "duplicate").Select(x => x.ClientId).ToHashSet();
@@ -213,6 +216,7 @@ internal sealed class WebsiteService : IDisposable {
                 sent += accepted.Count;
             }
             Status = $"Uploaded {sent} {(sent == 1 ? "match" : "matches")}.";
+            if(refused > 0) Status += $" The website refused {refused} ({reason}).";
         }
         await Load(client);
     }

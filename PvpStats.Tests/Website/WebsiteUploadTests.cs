@@ -8,6 +8,7 @@ using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -155,6 +156,20 @@ public class WebsiteUploadTests {
         var match = SampleMatch.Create();
         match.MatchEndTime = SampleMatch.End.ToLocalTime();
         Same("\"2026-12-01T12:04:00.000Z\"", Send(match).GetProperty("endedAt"));
+    }
+
+    [Theory]
+    [InlineData("fi-FI")] //12.04.00
+    [InlineData("da-DK")]
+    [InlineData("th-TH")] //year 2569
+    public void Sends_the_same_date_from_any_Windows_region(string region) {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(region);
+        try {
+            Same("\"2026-12-01T12:04:00.000Z\"", Send(SampleMatch.Create()).GetProperty("endedAt"));
+        } finally {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     [Fact]
