@@ -78,6 +78,8 @@ internal class CrystallineConflictReplayView {
         public List<ReplayGuard> Guards = [];
         //null if not recorded
         public List<(float Start, float End)>? GuardCooldowns;
+        //also null for other jobs
+        public List<(float Start, float End)>? GuardianCooldowns;
         public List<ReplayStatus> Statuses = [];
         public List<ReplaySign> Signs = [];
         //only the ones with an icon
@@ -120,8 +122,9 @@ internal class CrystallineConflictReplayView {
     private readonly uint _miniIcon;
     private readonly uint _guardIcon;
     private readonly uint _guardHalvedIcon;
-    //the action's, for the cooldown
+    //the actions', for the cooldowns
     private readonly uint _guardActionIcon;
+    private readonly uint _guardianActionIcon;
     //status id -> icon
     private readonly Dictionary<uint, uint> _statusIcons = [];
     //icon -> tooltip
@@ -207,7 +210,8 @@ internal class CrystallineConflictReplayView {
                 LimitGauge = LimitGaugeTrack.Read(replay.LimitGauge?.GetValueOrDefault(alias)),
                 Elixirs = [.. (replay.Elixirs ?? []).Where(x => x.Player == alias).Select(x => (x.Start, x.End))],
                 Guards = [.. (replay.Guards ?? []).Where(x => x.Player == alias)],
-                GuardCooldowns = GuardStarts(alias) is { } starts ? ReplayStatusData.GuardCooldowns(starts, samples) : null,
+                GuardCooldowns = GuardStarts(alias) is { } starts ? ReplayStatusData.Cooldowns(starts, samples) : null,
+                GuardianCooldowns = player.Job == Job.PLD && KeyActionStarts(alias, [(uint)Types.Action.KeyAction.Guardian]) is { } guardians ? ReplayStatusData.Cooldowns(guardians, samples) : null,
                 Statuses = [.. (replay.Statuses ?? []).Where(x => x.Player == alias)],
                 Signs = [.. (replay.Signs ?? []).Where(x => x.Player == alias)],
             });
@@ -324,6 +328,7 @@ internal class CrystallineConflictReplayView {
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
         _guardActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guard)?.Icon ?? 0;
+        _guardianActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guardian)?.Icon ?? 0;
         _iconTips[_kitIcon] = "Standard-issue Elixir: Restores HP and MP to maximum when the cast finishes.";
         var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
         var arena = MatchHelper.GetArena(match.TerritoryId);
@@ -373,8 +378,11 @@ internal class CrystallineConflictReplayView {
     //older recordings only have Guards in the timeline
     private IEnumerable<float>? GuardStarts(string alias) {
         if(_timeline.Replay?.Guards is { } guards) return guards.Where(x => x.Player == alias).Select(x => x.Start);
-        return _timeline.KeyActions?.Where(x => x.Actor == alias && KeyActionData.GuardActions.Contains(x.ActionId)).Select(x => (float)(x.Timestamp - _start).TotalSeconds);
+        return KeyActionStarts(alias, KeyActionData.GuardActions);
     }
+
+    private IEnumerable<float>? KeyActionStarts(string alias, IReadOnlyCollection<uint> actions) =>
+        _timeline.KeyActions?.Where(x => x.Actor == alias && actions.Contains(x.ActionId)).Select(x => (float)(x.Timestamp - _start).TotalSeconds);
 
     //of the players who got the boost, the one closest to the feather. older recordings don't have feather positions
     private void FindCatch(ReplayMarker feather) {
@@ -1369,7 +1377,11 @@ internal class CrystallineConflictReplayView {
             float guardRight = right - ImGui.CalcTextSize("00.0k").X - 4f;
             bool showGuard = track.GuardCooldowns != null && _guardActionIcon != 0;
             float guardLeft = showGuard ? guardRight - iconHeight : hpLeft;
-            float iconsLeft = icons.Count > 0 ? guardLeft - (showGuard ? 3f : 4f) - IconRowWidth(iconHeight, icons) : guardLeft;
+            //left of Guard, so that Guard is in the same place for everyone
+            bool showGuardian = track.GuardianCooldowns != null && _guardianActionIcon != 0;
+            float guardianRight = guardLeft - 3f;
+            float cooldownsLeft = showGuardian ? guardianRight - iconHeight : guardLeft;
+            float iconsLeft = icons.Count > 0 ? cooldownsLeft - (showGuard || showGuardian ? 3f : 4f) - IconRowWidth(iconHeight, icons) : cooldownsLeft;
             drawList.PushClipRect(new(left, origin.Y), new(iconsLeft - 2f, origin.Y + rowHeight), true);
             drawList.AddText(new(left, origin.Y + 1f), textColor, track.Alias.Name);
             drawList.PopClipRect();
@@ -1394,17 +1406,19 @@ internal class CrystallineConflictReplayView {
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
             var mouse = ImGui.GetIO().MousePos;
-            if(showGuard) {
-                float cooldown = track.GuardCooldowns!.Find(x => _time >= x.Start && _time < x.End) is { End: > 0 } used ? used.Start + ReplayStatusData.GuardCooldown - _time : 0;
+            void DrawCooldown(string name, uint actionIcon, List<(float Start, float End)> cooldowns, float iconRight) {
+                float cooldown = cooldowns.Find(x => _time >= x.Start && _time < x.End) is { End: > 0 } used ? used.Start + ReplayStatusData.Cooldown - _time : 0;
                 bool cooling = !dead && cooldown > 0;
-                Vector2 min = new(guardLeft, origin.Y), max = new(guardRight, origin.Y + iconHeight);
-                drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_guardActionIcon), min, max, Vector2.Zero, Vector2.One, dead || cooling ? 0xFF585858 : 0xFFFFFFFF);
+                Vector2 min = new(iconRight - iconHeight, origin.Y), max = new(iconRight, origin.Y + iconHeight);
+                drawList.AddImage(_plugin.WindowManager.GetTextureHandle(actionIcon), min, max, Vector2.Zero, Vector2.One, dead || cooling ? 0xFF585858 : 0xFFFFFFFF);
                 if(cooling) DrawIconSeconds(drawList, min.X, max, 12f, cooldown);
                 if(hovered && mouse.X >= min.X && mouse.X < max.X && mouse.Y <= max.Y + 3f) {
-                    string guardState = gone ? "Left the match." : dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
-                    ImGuiHelper.WrappedTooltip($"Guard cooldown: Guard can be used every {ReplayStatusData.GuardCooldown:0}s. A knockout resets it. {guardState}");
+                    string state = gone ? "Left the match." : dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
+                    ImGuiHelper.WrappedTooltip($"{name} cooldown: {name} can be used every {ReplayStatusData.Cooldown:0}s. A knockout resets it. {state}");
                 }
             }
+            if(showGuard) DrawCooldown("Guard", _guardActionIcon, track.GuardCooldowns!, guardRight);
+            if(showGuardian) DrawCooldown("Guardian", _guardianActionIcon, track.GuardianCooldowns!, guardianRight);
             if(hovered && mouse.Y <= origin.Y + iconHeight + 3f) {
                 float x = iconsLeft;
                 foreach(var (statusIcon, aspect, seconds) in icons) {

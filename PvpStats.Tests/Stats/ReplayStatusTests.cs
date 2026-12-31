@@ -42,13 +42,13 @@ public class ReplayStatusTests {
 
     [Fact]
     public void Guard_is_up_again_after_30s_or_a_knockout() {
-        Assert.Equal([(10f, 40f), (40f, 70f)], ReplayStatusData.GuardCooldowns([40f, 10f], Hp((9f, 100))));
-        Assert.Equal([(10f, 12f), (35f, 65f)], ReplayStatusData.GuardCooldowns([10f, 35f], Hp((5f, 0), (9f, 100), (12f, 0), (20f, 100))));
+        Assert.Equal([(10f, 40f), (40f, 70f)], ReplayStatusData.Cooldowns([40f, 10f], Hp((9f, 100))));
+        Assert.Equal([(10f, 12f), (35f, 65f)], ReplayStatusData.Cooldowns([10f, 35f], Hp((5f, 0), (9f, 100), (12f, 0), (20f, 100))));
     }
 
     [Fact]
     public void Ending_Guard_early_by_pressing_it_again_is_not_another_use() {
-        Assert.Equal([(10f, 40f)], ReplayStatusData.GuardCooldowns([10f, 12.5f], []));
+        Assert.Equal([(10f, 40f)], ReplayStatusData.Cooldowns([10f, 12.5f], []));
     }
 
     [Fact]
