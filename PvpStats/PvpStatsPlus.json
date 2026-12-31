@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: Mesotes and Salted Earth are animated. Mesotes starts over each time it is moved.",
+  "Changelog": "* Replay: Bahamut and Phoenix now move and look as they do in the game.",
   "Tags": [
     "pvp",
     "statistics"
