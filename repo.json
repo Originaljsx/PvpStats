@@ -3,7 +3,7 @@
     "Author": "SaMo",
     "Name": "PvP Tracker Plus",
     "InternalName": "PvpStatsPlus",
-    "AssemblyVersion": "2.8.0.74",
+    "AssemblyVersion": "2.8.0.75",
     "Description": "A fork of SaMo's PvP Tracker. Adds Crystalline Conflict replays, and can share your ranked matches to ccstats.vercel.app if you turn it on. The rest is the same as the official plugin. Your match history is copied over the first time it runs, and you can have both installed. Commands: /pvpplus, /ccplus, /flplus, /rwplus.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Originaljsx/PvpStats",
@@ -18,14 +18,14 @@
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/Originaljsx/PvpStats/dev/images/icon_plus.png",
     "Punchline": "PvP Tracker with Crystalline Conflict replays.",
-    "Changelog": "* Replay: a Dark Knight kept alive by their limit break no longer shows as knocked out.",
+    "Changelog": "* Replay: the player list shows when a Paladin's Guardian is up, next to Guard.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798743884,
-    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.74/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.74/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.74/latest.zip"
+    "LastUpdate": 1798753252,
+    "DownloadLinkInstall": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.75/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.75/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Originaljsx/PvpStats/releases/download/dev-2.8.0.75/latest.zip"
   }
 ]
