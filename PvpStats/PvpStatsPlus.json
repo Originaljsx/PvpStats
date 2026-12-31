@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Actions tab: hovering over Total Hits and Average Hits no longer counts effects on the caster as hits, also in older matches.",
+  "Changelog": "* Actions tab: hover over Wasted to see who the Warden's Paean or Radiant Aegis was wasted on.",
   "Tags": [
     "pvp",
     "statistics"

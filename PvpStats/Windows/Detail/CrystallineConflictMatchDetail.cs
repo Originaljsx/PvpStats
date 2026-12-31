@@ -2589,6 +2589,21 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
     }
 
+    private void DrawPlayerCountTooltip(Dictionary<string, int> counts) {
+        if(!ImGui.IsItemHovered()) return;
+        using var tooltip = ImRaii.Tooltip();
+        using var table = ImRaii.Table("##playerCounts", 2, ImGuiTableFlags.None);
+        if(!table) return;
+        ImGui.TableSetupColumn("player", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("value", ImGuiTableColumnFlags.WidthStretch);
+        foreach(var (player, count) in counts.OrderByDescending(x => x.Value)) {
+            ImGui.TableNextColumn();
+            DrawPlayer((PlayerAlias)player);
+            ImGui.TableNextColumn();
+            ImGuiHelper.DrawNumericCell($"{count}");
+        }
+    }
+
     private const string PerGuardHelp = "Average damage prevented by each Guard, including unused ones.\n\nCalculated per hit from the damage that got through. Direct hits only, no damage over time.";
 
     private void DrawKeyCastsTable() {
@@ -2706,10 +2721,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     private long GuardCasts(PlayerAlias player)
         => _filteredPlayerAnalytics?.GetValueOrDefault(player)?.GetValueOrDefault((uint)KeyAction.Guard)?.Casts ?? 0;
 
-    private List<(uint ActionId, long Total, int? Wasted, double? Absorbed)> GetAbilityRows(PlayerAlias player) {
-        List<(uint, long, int?, double?)> rows = [];
+    private List<(uint ActionId, long Total, Dictionary<string, int>? WastedOn, double? Absorbed)> GetAbilityRows(PlayerAlias player) {
+        List<(uint, long, Dictionary<string, int>?, double?)> rows = [];
         if(AbsorbedPerGuard(player) is { } perGuard) rows.Add(((uint)KeyAction.Guard, GuardCasts(player), null, perGuard));
-        if(_abilityUses.TryGetValue(player, out var ability)) rows.Add((ability.ActionId, ability.Uses.Total, ability.Uses.Wasted, ability.Absorbed));
+        if(_abilityUses.TryGetValue(player, out var ability)) rows.Add((ability.ActionId, ability.Uses.Total, ability.Uses.WastedOn, ability.Absorbed));
         return rows;
     }
 
@@ -2719,7 +2734,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         return 3 * ImGui.GetTextLineHeight() + rows * 24f * ImGuiHelpers.GlobalScale + (rows + 1) * 2 * style.CellPadding.Y + 3 * style.ItemSpacing.Y;
     }
 
-    private void DrawAbilityUsesTable(List<(uint ActionId, long Total, int? Wasted, double? Absorbed)> rows) {
+    private void DrawAbilityUsesTable(List<(uint ActionId, long Total, Dictionary<string, int>? WastedOn, double? Absorbed)> rows) {
         if(rows.Count == 0) return;
         bool hasWasted = rows.Any(x => x.ActionId != (uint)KeyAction.Guard);
         bool hasAbsorbed = rows.Any(x => x.Absorbed != null);
@@ -2747,7 +2762,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 ImGuiHelper.WrappedTooltip($"Guard: {PerGuardHelp}\n\nRadiant Aegis: average damage absorbed by the barrier, without the 25% damage reduction.");
             }
 
-            foreach(var (actionId, total, wasted, absorbed) in rows) {
+            foreach(var (actionId, total, wastedOn, absorbed) in rows) {
                 ImGui.TableNextColumn();
                 if(_actionIcons.TryGetValue(actionId, out var icon)) {
                     ImGui.Image(Plugin.WindowManager.GetTextureHandle(icon), new Vector2(24 * ImGuiHelpers.GlobalScale));
@@ -2759,7 +2774,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 ImGuiHelper.DrawNumericCell($"{total}");
                 if(hasWasted) {
                     ImGui.TableNextColumn();
-                    if(wasted != null) ImGuiHelper.DrawNumericCell($"{wasted}");
+                    if(wastedOn != null) {
+                        ImGuiHelper.DrawNumericCell($"{wastedOn.Values.Sum()}");
+                        if(wastedOn.Count > 0) DrawPlayerCountTooltip(wastedOn);
+                    }
                 }
                 if(hasAbsorbed) {
                     ImGui.TableNextColumn();

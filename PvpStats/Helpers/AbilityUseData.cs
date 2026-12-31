@@ -11,8 +11,10 @@ internal static class AbilityUseData {
     public const uint PaeanAction = 29400;
     public const uint RadiantAegisAction = 29670;
 
-    //Wasted is null if the match has no record of the statuses
-    public readonly record struct Uses(int Total, int? Wasted);
+    //WastedOn is null if the match has no record of the statuses
+    public readonly record struct Uses(int Total, Dictionary<string, int>? WastedOn) {
+        public int? Wasted => WastedOn?.Values.Sum();
+    }
 
     //both last 10s, and show up at most 1s after the action
     private const float LandSeconds = 1.5f;
@@ -26,7 +28,7 @@ internal static class AbilityUseData {
         bool known = replay?.Statuses != null && (actionId != RadiantAegisAction || replay.Statuses.Any(x => x.Id == ReplayStatusData.RadiantAegis));
         if(!known) return new(uses.Count, null);
         float end = matchEnd is { } ended ? (float)(ended - replay!.Start).TotalSeconds : float.MaxValue;
-        int wasted = 0;
+        Dictionary<string, int> wastedOn = [];
         foreach(var use in uses) {
             float time = (float)(use.Timestamp - replay!.Start).TotalSeconds;
             //no target means they used it on themselves
@@ -35,8 +37,8 @@ internal static class AbilityUseData {
             bool worked = actionId == PaeanAction
                 ? on.Any(x => x.Id == ReplayStatusData.WardensGrace && x.Start <= time + PaeanSeconds)
                 : on.Any(x => x.Id == ReplayStatusData.RadiantAegis && x.Start <= time + LandSeconds && x.End < x.Until - ExpirySeconds && x.End < end - 0.5f);
-            if(!worked) wasted++;
+            if(!worked) wastedOn[target] = wastedOn.GetValueOrDefault(target) + 1;
         }
-        return new(uses.Count, wasted);
+        return new(uses.Count, wastedOn);
     }
 }

@@ -29,7 +29,9 @@ public class AbilityUseTests {
             //someone else's
             On("c", ReplayStatusData.WardensGrace, 72f, 76.8f, 77f),
         ];
-        Assert.Equal(new(3, 1), Count(AbilityUseData.PaeanAction, statuses, Use(29400, 10, "b"), Use(29400, 40), Use(29400, 70, "b")));
+        var uses = Count(AbilityUseData.PaeanAction, statuses, Use(29400, 10, "b"), Use(29400, 40), Use(29400, 70, "b"), Use(29400, 100));
+        Assert.Equal((4, 2), (uses.Total, uses.Wasted));
+        Assert.Equal(new Dictionary<string, int> { ["b"] = 1, ["a"] = 1 }, uses.WastedOn);
     }
 
     [Fact]
@@ -40,7 +42,9 @@ public class AbilityUseTests {
             //still up when the match ended
             On("a", ReplayStatusData.RadiantAegis, 235.9f, 240f, 245.9f),
         ];
-        Assert.Equal(new(3, 2), Count(AbilityUseData.RadiantAegisAction, statuses, Use(29670, 10), Use(29670, 40, "b"), Use(29670, 235)));
+        var uses = Count(AbilityUseData.RadiantAegisAction, statuses, Use(29670, 10), Use(29670, 40, "b"), Use(29670, 235));
+        Assert.Equal((3, 2), (uses.Total, uses.Wasted));
+        Assert.Equal(new Dictionary<string, int> { ["b"] = 1, ["a"] = 1 }, uses.WastedOn);
     }
 
     [Fact]
