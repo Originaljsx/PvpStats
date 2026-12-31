@@ -860,6 +860,10 @@ internal class CrystallineConflictMatchManager : IDisposable {
     }
 
     private void CCMatchEnd101Detour(IntPtr p1, IntPtr p2, IntPtr p3, uint p4) {
+        if(_plugin.GameState.IsPlayingBack()) {
+            _ccMatchEndHook.Original(p1, p2, p3, p4);
+            return;
+        }
         _plugin.Log.Debug("Match end detour occurred.");
 #if DEBUG
         _plugin.Functions.CreateByteDump(p2, 0x400, "cc_match_results");
@@ -918,7 +922,9 @@ internal class CrystallineConflictMatchManager : IDisposable {
     private void OnTerritoryChanged(uint territoryId) {
         var dutyId = _plugin.GameState.GetCurrentDutyId();
         _plugin.Log.Debug($"Territory changed: {territoryId}, Current duty: {dutyId}");
-        if(MatchHelper.CrystallineConflictMapLookup.ContainsKey(territoryId)) {
+        if(MatchHelper.CrystallineConflictMapLookup.ContainsKey(territoryId) && _plugin.GameState.IsPlayingBack()) {
+            _plugin.Log.Information("Not saving this match, it's a recording.");
+        } else if(MatchHelper.CrystallineConflictMapLookup.ContainsKey(territoryId)) {
             StartMatch();
         } else if(IsMatchInProgress()) {
             _plugin.DataQueue.QueueDataOperation(async () => {

@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the debuff from the ninja's limit break, Death Link, shows over the target's head. It needs a match recorded with this version.",
+  "Changelog": "* Crystalline Conflict matches watched again in the game's duty recorder are no longer saved as new matches.",
   "Tags": [
     "pvp",
     "statistics"

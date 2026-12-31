@@ -33,6 +33,17 @@ internal class GameStateService : IDisposable {
         return x->InstanceContentType;
     }
 
+    //the game's duty recorder replays the packets of a match, which looks like a new match
+    internal unsafe bool IsPlayingBack() {
+        try {
+            var recorder = ContentsReplayManager.Instance();
+            return recorder != null && recorder->PlaybackControls.HasFlag(ContentsReplayPlaybackControl.InPlayback);
+        } catch(Exception e) {
+            _plugin.Log.Error(e, "Could not read the duty recorder");
+            return false;
+        }
+    }
+
     private void OnFrameworkUpdate(IFramework framework) {
         string? currentPlayerName = _plugin.ObjectTable.LocalPlayer?.Name?.ToString();
         string? currentPlayerWorld = _plugin.ObjectTable.LocalPlayer?.HomeWorld.Value.Name.ToString();
