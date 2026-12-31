@@ -10,6 +10,8 @@ public static class ReplayStatusData {
     public const uint Paean = 3143;
     //the Warden's Paean turns into this when it removes or blocks something
     public const uint WardensGrace = 2178;
+    //recorded for the Actions tab, has no icon
+    public const uint RadiantAegis = 3224;
 
     public const float GuardSeconds = 4f;
     //from use to being up again
