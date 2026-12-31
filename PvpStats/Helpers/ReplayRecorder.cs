@@ -206,7 +206,7 @@ internal class ReplayRecorder {
         }
     }
 
-    public void SeeStatuses(string alias, float time, IReadOnlyCollection<(uint Id, float Remaining)> statuses) {
+    public void SeeStatuses(string alias, float time, IReadOnlyCollection<(uint Id, float Remaining, ushort Param)> statuses) {
         lock(_lock) {
             _statuses.See(alias, time, statuses);
             //ends the circle early if the caster loses the status, e.g. on death

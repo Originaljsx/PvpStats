@@ -18,10 +18,10 @@ public class ReplayStatusTests {
     [Fact]
     public void Keeps_when_a_status_was_removed_and_when_it_would_have_run_out() {
         ReplayStatusTracker tracker = new();
-        tracker.See("a", 10f, [(Stun, 3f), (Sprint, 5f)]);
-        tracker.See("a", 10.2f, [(Stun, 2.8f)]);
+        tracker.See("a", 10f, [(Stun, 3f, 0), (Sprint, 5f, 0)]);
+        tracker.See("a", 10.2f, [(Stun, 2.8f, 0)]);
         tracker.See("a", 10.4f, []);
-        tracker.See("a", 12f, [(Stun, 2f)]);
+        tracker.See("a", 12f, [(Stun, 2f, 0)]);
         Assert.Equal([(Stun, 10f, 10.2f, 13f), (Stun, 12f, 12f, 14f)], Of(tracker));
     }
 
@@ -31,7 +31,7 @@ public class ReplayStatusTests {
         for(int i = 0; i < 100; i++) {
             float time = 10f + i * 0.2f;
             float until = time >= 15f ? 45f : 40f;
-            if(time < 24.9f || time > 26f) tracker.See("a", time, [(ReplayStatusData.Hardcore, until - time)]);
+            if(time < 24.9f || time > 26f) tracker.See("a", time, [(ReplayStatusData.Hardcore, until - time, 0)]);
             else tracker.See("a", time, []);
         }
         var statuses = tracker.Copy();
@@ -54,26 +54,43 @@ public class ReplayStatusTests {
     [Fact]
     public void Starts_again_when_a_status_is_refreshed() {
         ReplayStatusTracker tracker = new();
-        tracker.See("a", 10f, [(Bind, 2f)]);
-        tracker.See("a", 11f, [(Bind, 3f)]);
+        tracker.See("a", 10f, [(Bind, 2f, 0)]);
+        tracker.See("a", 11f, [(Bind, 3f, 0)]);
         Assert.Equal([(Bind, 10f, 10f, 12f), (Bind, 11f, 11f, 14f)], Of(tracker));
     }
 
     [Fact]
     public void Waits_for_a_countdown_that_starts_late() {
         ReplayStatusTracker tracker = new();
-        foreach(float time in new[] { 10f, 10.2f, 10.4f, 10.6f }) tracker.See("a", time, [(Chiten, -4f)]);
-        tracker.See("a", 10.8f, [(Chiten, 3.8f)]);
+        foreach(float time in new[] { 10f, 10.2f, 10.4f, 10.6f }) tracker.See("a", time, [(Chiten, -4f, 0)]);
+        tracker.See("a", 10.8f, [(Chiten, 3.8f, 0)]);
         Assert.Equal([(Chiten, 10f, 10.8f, 14.6f)], Of(tracker));
     }
 
     [Fact]
     public void Keeps_players_apart() {
         ReplayStatusTracker tracker = new();
-        tracker.See("a", 10f, [(Stun, 3f)]);
-        tracker.See("b", 10f, [(Stun, 3f)]);
+        tracker.See("a", 10f, [(Stun, 3f, 0)]);
+        tracker.See("b", 10f, [(Stun, 3f, 0)]);
         tracker.See("b", 10.2f, []);
-        tracker.See("a", 10.2f, [(Stun, 2.8f)]);
+        tracker.See("a", 10.2f, [(Stun, 2.8f, 0)]);
         Assert.Equal([(Stun, 10f, 10.2f, 13f), (Stun, 10f, 10f, 13f)], Of(tracker));
+    }
+
+    [Fact]
+    public void Counts_down_Celestial_River_across_its_stacks() {
+        ReplayStatusTracker tracker = new();
+        //the game sends the full 15s again with each lost stack
+        for(int i = 0; i < 75; i++) tracker.See("a", 10f + i * 0.2f, [(ReplayStatusData.CelestialRiver, 15f - i % 25 * 0.2f, (ushort)(3 - i / 25))]);
+        var statuses = tracker.Copy();
+        Assert.Equal([3, 2, 1], statuses.Select(x => x.Stacks));
+        Assert.Equal([15f, 10f, 5f], statuses.Select(x => MathF.Round(ReplayStatusData.SecondsLeft(x, x.Start), 1)));
+    }
+
+    [Fact]
+    public void Keeps_the_stacks_only_of_statuses_that_stack() {
+        ReplayStatusTracker tracker = new();
+        tracker.See("a", 10f, [(3053, 6f, 2), (ReplayStatusData.MiracleOfNature, 2f, 458)]);
+        Assert.Equal([2, 0], tracker.Copy().Select(x => x.Stacks));
     }
 }

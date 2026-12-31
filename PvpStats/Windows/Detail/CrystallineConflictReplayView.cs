@@ -125,6 +125,7 @@ internal class CrystallineConflictReplayView {
     //by sign
     private readonly uint[] _signIcons = new uint[ReplaySignTracker.Count];
     private readonly bool _hasSigns;
+    private readonly bool _hasAmplification;
     private readonly CrystallineConflictTeamName _leftTeam;
     private readonly CrystallineConflictTeamName _rightTeam;
     private readonly float _matchStart;
@@ -156,6 +157,7 @@ internal class CrystallineConflictReplayView {
     private bool _showAbilities = true;
     private bool _showStatuses = true;
     private bool _showSigns = true;
+    private bool _showAmplification;
     private bool _follow;
     private Track? _selected;
 
@@ -270,6 +272,12 @@ internal class CrystallineConflictReplayView {
         _statusIcons[ReplayStatusData.SwiftSprint] = StatusIcon(ReplayStatusData.SwiftSprint);
         uint hardcore = _statusIcons[ReplayStatusData.Hardcore] = StatusIcon(ReplayStatusData.Hardcore);
         for(uint i = 1; i < ReplayStatusData.HardcoreStacks; i++) _iconTips[hardcore + i] = _iconTips.GetValueOrDefault(hardcore, "");
+        foreach(uint id in ReplayStatusData.Amplification) {
+            uint icon = _statusIcons[id] = StatusIcon(id);
+            for(uint i = 1; i < ReplayStatusData.MaxStacks.GetValueOrDefault(id, 1); i++) _iconTips[icon + i] = _iconTips.GetValueOrDefault(icon, "");
+        }
+        //older matches only have Miracle of Nature
+        _hasAmplification = (replay.Statuses ?? []).Exists(x => x.Id != ReplayStatusData.MiracleOfNature && ReplayStatusData.Amplification.Contains(x.Id));
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
         _hasSigns = _tracks.Any(x => x.Signs.Count > 0);
         for(uint i = 0; i < _signIcons.Length; i++) _signIcons[i] = (uint)(_plugin.DataManager.GetExcelSheet<Marker>().GetRowOrDefault(i + 1)?.Icon ?? 0);
@@ -453,6 +461,11 @@ internal class CrystallineConflictReplayView {
         if(_hasSigns) {
             ImGui.Checkbox("Marks", ref _showSigns);
             ImGuiHelper.WrappedTooltip("Target marks, like Attack 1. Only your team's, since the game doesn't show you the enemy's.");
+            ImGui.SameLine();
+        }
+        if(_hasAmplification) {
+            ImGui.Checkbox("Amps and vulns", ref _showAmplification);
+            ImGuiHelper.WrappedTooltip("Everything that makes a player deal or take more damage, such as Embolden, Celestial River, Chain Stratagem and Kuzushi, with the seconds left.");
             ImGui.SameLine();
         }
         if(_circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
@@ -667,7 +680,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
                 //above the bar, from its left edge
                 float signs = _showSigns ? DrawSigns(drawList, track, barMin - new Vector2(1f, 2f), iconHeight) : 0;
-                DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
+                DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track, _showAmplification));
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
@@ -1012,7 +1025,7 @@ internal class CrystallineConflictReplayView {
     private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 
     //texture, width / height, seconds left
-    private List<(uint Icon, float Aspect, float Left)> IconsOver(Track track) {
+    private List<(uint Icon, float Aspect, float Left)> IconsOver(Track track, bool amplification = false) {
         const float statusAspect = 0.75f;
         List<(uint, float, float)> icons = [];
         if(_showStatuses) {
@@ -1025,6 +1038,14 @@ internal class CrystallineConflictReplayView {
                 //both can be on for a moment
                 if(id == ReplayStatusData.Paean && active.Exists(x => x.Id == ReplayStatusData.WardensGrace)) continue;
                 if(active.FindLast(x => x.Id == id) is { } status) icons.Add((_statusIcons[id], statusAspect, Math.Min(status.Until - _time, seconds ?? float.MaxValue)));
+            }
+        }
+        //not in the list, where they would leave no room for the name
+        if(amplification) {
+            foreach(uint id in ReplayStatusData.Amplification) {
+                if(id == ReplayStatusData.MiracleOfNature && _showStatuses) continue;
+                if(track.Statuses.FindLast(x => x.Id == id && _time >= x.Start && _time < x.End + (float)ReplayRecorder.Interval) is not { } status || _statusIcons[id] == 0) continue;
+                icons.Add((_statusIcons[id] + (uint)Math.Max(0, status.Stacks - 1), statusAspect, ReplayStatusData.SecondsLeft(status, _time)));
             }
         }
         if(_showArena) {
