@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Website: verifying a character uploads all of its matches again, including any that were already sent.",
+  "Changelog": "* Actions tab: hovering over Total Hits and Average Hits no longer counts effects on the caster as hits, also in older matches.",
   "Tags": [
     "pvp",
     "statistics"

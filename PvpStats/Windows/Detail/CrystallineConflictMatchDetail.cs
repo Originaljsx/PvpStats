@@ -2423,10 +2423,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         if(!isUnknown && !isMedkit) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.Targets:0}", -11f);
                             bool show(ActionAnalytics x) {
-                                return x.Impacts != 0;
+                                return x.Hits != 0;
                             }
                             string format(ActionAnalytics x) {
-                                return x.Impacts.ToString("0");
+                                return x.Hits.ToString("0");
                             }
                             DrawTargetTableTooltip(targeted, show, format);
                         }
@@ -2435,10 +2435,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         if(!isUnknown && !isMedkit) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageTargets:0.0}", -11f);
                             bool show(ActionAnalytics x) {
-                                return x.Impacts != 0;
+                                return x.Hits != 0;
                             }
                             string format(ActionAnalytics x) {
-                                return ((float)x.Impacts / action.Value.Casts).ToString($"0.0");
+                                return ((float)x.Hits / action.Value.Casts).ToString($"0.0");
                             }
                             DrawTargetTableTooltip(targeted, show, format);
                         }
