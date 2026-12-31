@@ -124,6 +124,8 @@ internal sealed class WebsiteService : IDisposable {
         if(_plugin.Configuration.ShareMatchesCC == true) {
             _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
             Save();
+            //matches sent before the character was verified aren't on the website
+            await Mark(x => x.IsShared && alias.Equals(x.LocalPlayer), false);
         }
         await Send(client);
         Status = $"{alias.Name} is verified. You can remove the link from your profile.";

@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: Salted Earth has its dark edge and red lightning from the game, with the outside in the team's color.",
+  "Changelog": "* Website: verifying a character uploads all of its matches again, including any that were already sent.",
   "Tags": [
     "pvp",
     "statistics"
