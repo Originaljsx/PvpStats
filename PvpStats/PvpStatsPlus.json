@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: Bahamut and Phoenix now move and look as they do in the game.",
+  "Changelog": "* Replay: a Dark Knight kept alive by their limit break no longer shows as knocked out.",
   "Tags": [
     "pvp",
     "statistics"

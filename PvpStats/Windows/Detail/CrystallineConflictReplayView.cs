@@ -194,7 +194,7 @@ internal class CrystallineConflictReplayView {
             var player = match.Players?.FirstOrDefault(x => x.Alias.Equals(alias));
             //seen before the match started, but not in it
             if(player == null) continue;
-            var samples = ReplayCodec.ReadPlayer(data);
+            var samples = ReplayCodec.ReadPlayer(data, (timeline.Kills ?? []).Where(x => x.Victim?.FullName == alias).Select(x => (float)(x.Timestamp - replay.Start).TotalSeconds));
             if(samples.Count == 0) continue;
             _tracks.Add(new() {
                 Alias = player.Alias,

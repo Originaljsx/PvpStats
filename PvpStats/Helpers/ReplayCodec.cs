@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace PvpStats.Helpers;
 
@@ -26,7 +27,8 @@ internal static class ReplayCodec {
         writer.Write(Pack(sample.X));
         writer.Write(Pack(sample.Z));
         writer.Write((sbyte)Math.Clamp(MathF.Round(sample.Rotation / MathF.PI * 127f), -127, 127));
-        writer.Write((ushort)Math.Min(sample.Hp / 2, ushort.MaxValue));
+        //rounded up, or 1 HP would be a knockout
+        writer.Write((ushort)Math.Min((sample.Hp + 1) / 2, ushort.MaxValue));
         writer.Write((byte)Math.Min(sample.Mp / 100, 255));
         writer.Write(sample.Shield);
     }
@@ -55,6 +57,21 @@ internal static class ReplayCodec {
                 reader.ReadUInt16() * 2u,
                 reader.ReadByte() * 100u,
                 reader.ReadByte()));
+        }
+        return samples;
+    }
+
+    //1 HP was saved as 0 until 2.8.0.74, seen under Undead Redemption. only a 0 with a knockout is one
+    public static List<PlayerSample> ReadPlayer(byte[]? data, IEnumerable<float> knockouts) {
+        var samples = ReadPlayer(data);
+        for(int i = 0; i < samples.Count; i++) {
+            if(samples[i].Hp > 0) continue;
+            int from = i;
+            while(i < samples.Count && samples[i].Hp == 0) i++;
+            float until = i < samples.Count ? samples[i].Time : float.MaxValue;
+            //either can come first, by up to 0.3s
+            float knockout = knockouts.Where(x => x > samples[from].Time - 0.5f && x < until).DefaultIfEmpty(float.MaxValue).Min();
+            for(int j = from; j < i && samples[j].Time < knockout - 0.5f; j++) samples[j] = samples[j] with { Hp = 1 };
         }
         return samples;
     }

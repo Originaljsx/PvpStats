@@ -29,6 +29,20 @@ public class ReplayCodecTests {
         Assert.Empty(ReplayCodec.ReadPlayer(null));
     }
 
+    private static byte[] Hps(params uint[] hps) {
+        using MemoryStream stream = new();
+        using BinaryWriter writer = new(stream);
+        for(int i = 0; i < hps.Length; i++) ReplayCodec.Write(writer, new ReplayCodec.PlayerSample(i, 0, 0, 0, hps[i], 0, 0));
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void One_hp_is_not_a_knockout() => Assert.Equal([2u, 0u], ReplayCodec.ReadPlayer(Hps(1, 0)).Select(x => x.Hp));
+
+    [Fact]
+    public void Only_a_zero_with_a_knockout_is_one() =>
+        Assert.Equal([5_000u, 1, 1, 500, 1, 0, 5_000], ReplayCodec.ReadPlayer(Hps(5_000, 0, 0, 500, 0, 0, 5_000), [5.2f]).Select(x => x.Hp));
+
     [Fact]
     public void Finds_the_sample_at_a_time() {
         List<float> times = [1, 2, 2, 5];
