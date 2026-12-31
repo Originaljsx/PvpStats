@@ -68,7 +68,7 @@ public class WebsiteUploadTests {
                 new(At(30), SampleMatch.Alias(1)) { KillerNameId = 11351 },
                 new(At(31), new("Not Here", "Siren")),
             ],
-            LimitBreakCasts = [new(At(50), SkyShatter, SampleMatch.Alias(2)), new(At(52), SkyShatter2, SampleMatch.Alias(2))],
+            LimitBreakCasts = [new(At(50), SkyShatter, SampleMatch.Alias(2)) { X = -12.34f, Z = 5 }, new(At(52), SkyShatter2, SampleMatch.Alias(2))],
             LimitBreakEffects = [
                 new(At(51), SkyShatter, SampleMatch.Alias(2)) { PlayerTargets = [SampleMatch.Alias(5)], Snapshots = new() { [enemy] = Snapshot(9_000) } },
                 new(At(52), SkyShatter2, SampleMatch.Alias(2)) { PlayerTargets = [SampleMatch.Alias(5), SampleMatch.Alias(6)] },
@@ -317,7 +317,7 @@ public class WebsiteUploadTests {
 
         //both Sky Shatter hits count as one use
         var limit = Assert.Single(timeline.GetProperty("limits").EnumerateArray());
-        Same("""{"t":5000,"hit":5100,"a":2,"id":29498,"on":-1,"all":[5,6],"cs":null,"es":{"5":[60000,9000,10000,5000,12,[[3054,0]]]}}""", limit);
+        Same("""{"t":5000,"hit":5100,"a":2,"id":29498,"on":-1,"all":[5,6],"cs":null,"es":{"5":[60000,9000,10000,5000,12,[[3054,0]]]},"at":[-123,50]}""", limit);
 
         Same("[[10000,3,0,5]]", timeline.GetProperty("arena"));
         Same("[[1500,0,29066,0,0,1]]", timeline.GetProperty("keys"));

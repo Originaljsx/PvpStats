@@ -7,6 +7,7 @@ using PvpStats.Services.Website;
 using PvpStats.Types.Action;
 using PvpStats.Types.Match;
 using PvpStats.Types.Match.Timeline;
+using PvpStats.Types.Event;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
@@ -102,7 +103,9 @@ internal class CrystallineConflictReplayView {
     private readonly List<Kit> _kits = [];
     private readonly List<ReplayMarker> _markers = [];
     private readonly List<ReplayMarker> _circles = [];
-    private readonly List<(LimitBreakEffectData.Effect Effect, Track Track, float Start)> _limitEffects = [];
+    private readonly List<LimitUse> _limitEffects = [];
+    //Target is who it's on. Position is where the pet was placed
+    private readonly record struct LimitUse(LimitBreakEffectData.Effect Effect, Track Caster, Track Target, Vector2? Position, float Start, float End);
     //start times
     private readonly List<float> _heatWaves = [];
     //times the feathers spawn
@@ -243,8 +246,23 @@ internal class CrystallineConflictReplayView {
         }
         _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && PersistentAreaEffectData.Circles.ContainsKey(x.Id)).OrderByDescending(x => PersistentAreaEffectData.Circles[x.Id].Radius));
         foreach(var cast in timeline.LimitBreakCasts ?? []) {
-            if(LimitBreakEffectData.Effects.TryGetValue(cast.ActionId, out var effect) && _tracks.FirstOrDefault(x => x.Alias.Equals(cast.Actor)) is { } caster) {
-                _limitEffects.Add((effect, caster, (float)(cast.Timestamp - replay.Start).TotalSeconds));
+            if(!LimitBreakEffectData.Effects.TryGetValue(cast.ActionId, out var effects) || _tracks.FirstOrDefault(x => x.Alias.Equals(cast.Actor)) is not { } caster) continue;
+            ActionEvent? Next(uint? id, IEnumerable<ActionEvent>? from) => from?.FirstOrDefault(x => x.ActionId == id && cast.Actor.Equals(x.Actor)
+                && x.Timestamp >= cast.Timestamp && x.Timestamp - cast.Timestamp <= TimeSpan.FromSeconds(5));
+            foreach(var effect in effects) {
+                float from = (float)(cast.Timestamp - replay.Start).TotalSeconds + effect.After;
+                float until = from + effect.Seconds;
+                if(Next((uint?)effect.Until, timeline.LimitBreakCasts) is { } ending) until = MathF.Min(until, (float)(ending.Timestamp - replay.Start).TotalSeconds);
+                Vector2? position = null;
+                PlayerAlias? target = null;
+                if(effect.On == LimitBreakEffectData.Place.Target) {
+                    target = cast.PlayerTargets.FirstOrDefault();
+                } else if(effect.On == LimitBreakEffectData.Place.Pet) {
+                    if(cast.X is { } x && cast.Z is { } z) position = new(x, z);
+                    //not in older matches, the first player it hit is the closest there is
+                    else target = Next(LimitBreakEffectData.PetActions[cast.ActionId], timeline.LimitBreakEffects)?.PlayerTargets.FirstOrDefault();
+                }
+                _limitEffects.Add(new(effect, caster, _tracks.FirstOrDefault(x => x.Alias.Equals(target)) ?? caster, position, from, until));
             }
         }
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
@@ -500,7 +518,7 @@ internal class CrystallineConflictReplayView {
         }
         if(_limitEffects.Count > 0 || _circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
             ImGui.Checkbox("LBs", ref _showLimitBreaks);
-            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left. Also Contradance, Sky High and Sky Shatter.");
+            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left. Also the animations of the other limit breaks.");
             ImGui.SameLine();
         }
         if(_circles.Any(x => !PersistentAreaEffectData.IsLimitBreak(x.Id))) {
@@ -764,13 +782,14 @@ internal class CrystallineConflictReplayView {
     }
 
     //false like DrawModel
-    private bool DrawEffect(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, float time, Vector2 point, float zoom) {
+    private bool DrawEffect(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, float time, Vector2 point, float heading, float zoom) {
         if(_plugin.Configuration.SimpleReplayMapCC) return false;
         var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{effect.Image}.png");
         if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
-        var half = new Vector2(effect.Width / 2f * zoom);
+        Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * effect.Width / 2f * zoom;
+        Vector2 right = new(down.Y, -down.X);
         var (min, max) = effect.FrameAt(time);
-        drawList.AddImage(image.Handle, point - half, point + half, min, max);
+        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down, min, new Vector2(max.X, min.Y), max, new Vector2(min.X, max.Y));
         return true;
     }
 
@@ -874,16 +893,19 @@ internal class CrystallineConflictReplayView {
             });
             if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
         }
-        foreach(var (effect, track, start) in _limitEffects) {
-            float time = _time - start;
-            if(!_showLimitBreaks || time < 0 || time >= effect.Seconds) continue;
-            if(StateAt(track, effect.FollowsPlayer ? _time : start + LimitBreakEffectData.LandedSeconds) is not { } state) continue;
-            //a knockout ends the dance
-            if(effect.FollowsPlayer && state.Sample.Hp == 0) continue;
-            var point = toScreen(state.Position);
-            bool drawn = DrawEffect(drawList, effect, time, point, zoom);
+        foreach(var use in _limitEffects) {
+            var effect = use.Effect;
+            float time = _time - use.Start;
+            if(!_showLimitBreaks || time < 0 || _time >= use.End) continue;
+            float landed = use.Start + (effect.On == LimitBreakEffectData.Place.Pet ? 0 : effect.LandsAfter);
+            if(StateAt(use.Target, MathF.Min(_time, landed)) is not { } state) continue;
+            //knocked out before it landed
+            if(effect.On == LimitBreakEffectData.Place.Player && state.Sample.Hp == 0) continue;
+            float heading = effect.Turns ? StateAt(use.Caster, landed)?.Rotation ?? 0 : 0;
+            var point = toScreen(use.Position ?? state.Position);
+            bool drawn = DrawEffect(drawList, effect, time, point, heading, zoom);
             if(time >= effect.RangeSeconds) continue;
-            uint team = ImGui.GetColorU32(track.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
+            uint team = ImGui.GetColorU32(use.Caster.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
             float r = zoom * effect.Radius;
             if(!drawn) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
             edges.Add(() => {

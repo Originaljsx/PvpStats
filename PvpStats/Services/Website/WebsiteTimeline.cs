@@ -72,6 +72,8 @@ internal static class WebsiteTimeline {
                 all = Places(x.Targets.Select(y => y.FullName)),
                 cs = Snapshots(x.Cast.Snapshots),
                 es = Snapshots(x.Snapshots),
+                //tenths of a yalm
+                at = x.Cast.X is { } petX && x.Cast.Z is { } petZ ? new[] { (int)MathF.Round(petX * 10), (int)MathF.Round(petZ * 10) } : null,
             }).ToArray(),
             //time, kind, value, affected players
             arena = (timeline.ArenaEvents ?? []).Where(x => x.Timestamp >= start).OrderBy(x => x.Timestamp)

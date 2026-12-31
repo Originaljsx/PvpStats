@@ -14,6 +14,9 @@ internal class ActionEvent : MatchEvent {
     public List<uint> NameIdTargets { get; set; } = new();
     public int? Variation { get; set; }
     public Dictionary<string, BattleCharaSnapshot>? Snapshots { get; set; }
+    //where the summoner's pet was placed
+    public float? X { get; set; }
+    public float? Z { get; set; }
 
     //[BsonIgnore]
 

@@ -444,6 +444,10 @@ internal class CrystallineConflictMatchManager : IDisposable {
                         {actorAlias, new(actor as IBattleChara) }
                     }
                 };
+                if(targetPos != null && LimitBreakEffectData.PetActions.ContainsKey(actionId)) {
+                    actionEvent.X = targetPos->X;
+                    actionEvent.Z = targetPos->Z;
+                }
                 //variation 0 is the use, the rest are the hits
                 if(!isPet && effectHeader->AnimationVariation == 0 && effectHeader->ActionType == 1 && _replayRecorder is { } uses && !(_currentMatch?.IsCompleted ?? true)) {
                     uses.AddUse(actorAlias, (float)(now - uses.Start).TotalSeconds, actionId);
