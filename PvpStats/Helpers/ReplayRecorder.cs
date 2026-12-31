@@ -53,6 +53,7 @@ internal class ReplayRecorder {
     private readonly List<ReplayElixir> _elixirs = [];
     //player alias -> the Standard-issue Elixir they are casting
     private readonly Dictionary<string, ReplayElixir> _drinking = [];
+    private readonly ReplaySignTracker _signs = new();
     private readonly LimitGaugeTrack _limitGauge = new();
     private readonly LimitGaugeReader _limitGaugeReader = new();
     //seconds between kept positions of something that moves
@@ -253,6 +254,13 @@ internal class ReplayRecorder {
         }
     }
 
+    public void SeeSigns(float time, IReadOnlyDictionary<string, IPlayerCharacter> players, IReadOnlyList<uint> marked) {
+        lock(_lock) {
+            foreach(var (alias, player) in players) _signs.SeePlayer(player.EntityId, alias);
+            _signs.See(time, marked);
+        }
+    }
+
     //drops anything not seen this sample. object ids get reused
     public void EndSample(float time) {
         lock(_lock) {
@@ -288,6 +296,7 @@ internal class ReplayRecorder {
             recording.Guards = [.. _guards.Select(x => new ReplayGuard { Player = x.Player, Start = x.Start, Cracked = x.Cracked, End = x.End })];
             recording.Statuses = _statuses.Copy();
             recording.Elixirs = [.. _elixirs.Select(x => new ReplayElixir { Player = x.Player, Start = x.Start, End = x.End })];
+            recording.Signs = _signs.Copy();
             return recording;
         }
     }

@@ -51,6 +51,7 @@ internal static class WebsiteMatch {
                 rankBefore = Rank(post.RankBefore),
             },
             replay = WebsiteDetails.Replay(match, timeline, everyone),
+            signs = WebsiteDetails.Signs(match, timeline, everyone),
             timeline = events ? WebsiteTimeline.Create(match, timeline, everyone) : null,
             players = rows.Select(x => new {
                 name = x.Player!.Name,

@@ -93,6 +93,7 @@ public class WebsiteUploadTests {
                 Guards = [new() { Player = me, Start = 20, Cracked = 21, End = 23 }, new() { Player = enemy, Start = 30, End = 34 }],
                 Statuses = [new() { Player = enemy, Id = 1343, Start = 21, End = 22, Until = 23 }, new() { Player = "Not Here Siren", Id = 1343, Start = 1, End = 2, Until = 3 }],
                 Elixirs = [new() { Player = me, Start = 40, End = 44 }],
+                Signs = [new() { Player = enemy, Sign = 0, Start = 5, End = 25.2f }, new() { Player = "Not Here Siren", Sign = 1, Start = 1, End = 2 }],
             },
         };
     }
@@ -135,7 +136,7 @@ public class WebsiteUploadTests {
     public void Sends_the_scoreboard() {
         var match = SampleMatch.Create();
         var sent = Send(match);
-        Assert.Equal(["clientId", "map", "matchType", "dataCenter", "gameVersion", "pluginVersion", "endedAt", "durationS", "winner", "progress", "uploader", "replay", "timeline", "players", "left"],
+        Assert.Equal(["clientId", "map", "matchType", "dataCenter", "gameVersion", "pluginVersion", "endedAt", "durationS", "winner", "progress", "uploader", "replay", "signs", "timeline", "players", "left"],
             sent.EnumerateObject().Select(x => x.Name));
         Assert.Equal(match.Id.ToString(), sent.GetProperty("clientId").GetString());
         Same("\"CloudNine\"", sent.GetProperty("map"));
@@ -278,6 +279,14 @@ public class WebsiteUploadTests {
         Same("[[5,1343,210,220,230]]", replay.GetProperty("statuses"));
         Same("[[0,400,440]]", replay.GetProperty("elixirs"));
         Same("[[1100,5]]", replay.GetProperty("caught"));
+    }
+
+    [Fact]
+    public void Sends_target_marks_from_when_the_gates_open() {
+        Same("[[5,0,-50,152]]", Send(SampleMatch.Create(), Timeline()).GetProperty("signs"));
+        var older = Timeline();
+        older.Replay!.Signs = null;
+        Same("null", Send(SampleMatch.Create(), older).GetProperty("signs"));
     }
 
     [Fact]

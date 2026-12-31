@@ -23,6 +23,19 @@ public class ReplayRecording {
     public List<ReplayStatus>? Statuses { get; set; }
     //includes interrupted casts. null for older matches
     public List<ReplayElixir>? Elixirs { get; set; }
+    //target marks from the player's own team, the game doesn't send the enemy's. null for older matches
+    public List<ReplaySign>? Signs { get; set; }
+}
+
+//times are in seconds since ReplayRecording.Start
+public class ReplaySign {
+    //who has the mark
+    public string Player { get; set; } = "";
+    //0 is Attack 1. the Marker sheet's row is one higher
+    public int Sign { get; set; }
+    //first and last seen
+    public float Start { get; set; }
+    public float End { get; set; }
 }
 
 //times are in seconds since ReplayRecording.Start
