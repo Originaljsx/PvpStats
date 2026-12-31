@@ -39,7 +39,8 @@ internal class CrystallineConflictReplayView {
         ["chocobastion"] = (18f, 18f),
         ["mesotes"] = (10.8f, 10.6f),
         ["doton"] = (10f, 10f),
-        ["saltedearth"] = (10f, 10f),
+        ["saltblue"] = (10.2f, 10.12f),
+        ["saltred"] = (10.2f, 10.12f),
         ["seraph"] = (1.2f, 1.29f),
         ["bishop"] = (1.2f, 1.12f),
     };
@@ -786,7 +787,7 @@ internal class CrystallineConflictReplayView {
             uint team = ImGui.GetColorU32(friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
             var point = toScreen(new(marker.X, marker.Z));
             float r = zoom * circle.Radius;
-            string model = PersistentAreaEffectData.Model(marker.Id);
+            string model = PersistentAreaEffectData.Model(marker.Id, friendly);
             bool fills = PersistentAreaEffectData.FillsCircle(model);
             if(!fills || !DrawModel(drawList, model, point, 0, zoom)) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
             if(!fills) DrawModel(drawList, model, point, 0, zoom);

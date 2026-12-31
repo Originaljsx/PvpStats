@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Actions tab: damage absorbed per Guard for every player.\n* Actions tab: pick a bard or summoner to see how often they used the Warden's Paean or Radiant Aegis, and how many were wasted.\n* Scoreboard: Healing Reduced is hidden by default.",
+  "Changelog": "* Replay: Salted Earth has its dark edge and red lightning from the game, with the outside in the team's color.",
   "Tags": [
     "pvp",
     "statistics"

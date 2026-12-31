@@ -17,17 +17,17 @@ public static class PersistentAreaEffectData {
     public static bool IsLimitBreak(uint id) => id is (uint)LimitBreak.Mesotes or (uint)LimitBreak.Mesotes2 or (uint)LimitBreak.AdventOfChocobastion;
 
     //pictures in images/models. Mesotes is orange for enemies in the game, but always blue here
-    public static string Model(uint id) => id switch {
+    public static string Model(uint id, bool friendly) => id switch {
         (uint)LimitBreak.AdventOfChocobastion => "chocobastion",
         SummonSeraph => "seraph",
         BishopAutoturret => "bishop",
         Doton => "doton",
-        SaltedEarth => "saltedearth",
+        SaltedEarth => friendly ? "saltblue" : "saltred",
         _ => "mesotes",
     };
 
     //the rest stand in the middle of their circle
-    public static bool FillsCircle(string model) => model is "mesotes" or "doton" or "saltedearth";
+    public static bool FillsCircle(string model) => model is "mesotes" or "doton" or "saltblue" or "saltred";
 
     private static readonly Circle Mesotes = new("Mesotes", 5f, 15.1f, 3118, "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.");
 
