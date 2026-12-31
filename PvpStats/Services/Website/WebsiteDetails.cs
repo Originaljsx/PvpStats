@@ -64,6 +64,7 @@ internal static class WebsiteDetails {
             var samples = Thin(ReplayCodec.ReadPlayer(data));
             if(samples.Count == 0) continue;
             var gauge = LimitGaugeTrack.Read(replay.LimitGauge?.GetValueOrDefault(alias));
+            var uses = ReplayCodec.ReadUses(replay.Uses?.GetValueOrDefault(alias));
             tracks.Add(new {
                 p = index,
                 hp = replay.MaxHp.GetValueOrDefault(alias),
@@ -76,6 +77,9 @@ internal static class WebsiteDetails {
                 s = Steps(samples.Select(x => (int)x.Shield)),
                 lt = Steps(gauge.Select(x => Tenths(x.Time))),
                 lv = Steps(gauge.Select(x => (int)x.Percent)),
+                ut = Steps(uses.Select(x => Tenths(x.Time))),
+                //not a series, so not delta encoded
+                ua = uses.Select(x => (int)x.ActionId).ToArray(),
             });
         }
         if(tracks.Count == 0) return null;

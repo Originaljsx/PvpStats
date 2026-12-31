@@ -25,6 +25,8 @@ public class ReplayRecording {
     public List<ReplayElixir>? Elixirs { get; set; }
     //target marks from the player's own team, the game doesn't send the enemy's. null for older matches
     public List<ReplaySign>? Signs { get; set; }
+    //player alias -> packed actions they used. null for older matches
+    public Dictionary<string, byte[]>? Uses { get; set; }
 }
 
 //times are in seconds since ReplayRecording.Start

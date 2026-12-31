@@ -9,8 +9,11 @@ internal static class ReplayCodec {
     public readonly record struct PlayerSample(float Time, float X, float Z, float Rotation, uint Hp, uint Mp, byte Shield);
     public readonly record struct CrystalSample(float Time, float X, float Z);
 
+    public readonly record struct UseSample(float Time, uint ActionId);
+
     public const int PlayerSampleSize = 11;
     public const int CrystalSampleSize = 6;
+    public const int UseSampleSize = 4;
     //time in 0.1s, position in 1/50 yalm
     private const float TimeScale = 10f;
     private const float PositionScale = 50f;
@@ -32,6 +35,11 @@ internal static class ReplayCodec {
         writer.Write(PackTime(sample.Time));
         writer.Write(Pack(sample.X));
         writer.Write(Pack(sample.Z));
+    }
+
+    public static void Write(BinaryWriter writer, UseSample sample) {
+        writer.Write(PackTime(sample.Time));
+        writer.Write((ushort)sample.ActionId);
     }
 
     public static List<PlayerSample> ReadPlayer(byte[]? data) {
@@ -57,6 +65,16 @@ internal static class ReplayCodec {
         using var reader = new BinaryReader(new MemoryStream(data));
         for(int i = 0; i + CrystalSampleSize <= data.Length; i += CrystalSampleSize) {
             samples.Add(new(reader.ReadUInt16() / TimeScale, reader.ReadInt16() / PositionScale, reader.ReadInt16() / PositionScale));
+        }
+        return samples;
+    }
+
+    public static List<UseSample> ReadUses(byte[]? data) {
+        List<UseSample> samples = [];
+        if(data == null) return samples;
+        using var reader = new BinaryReader(new MemoryStream(data));
+        for(int i = 0; i + UseSampleSize <= data.Length; i += UseSampleSize) {
+            samples.Add(new(reader.ReadUInt16() / TimeScale, reader.ReadUInt16()));
         }
         return samples;
     }

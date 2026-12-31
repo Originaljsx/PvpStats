@@ -80,6 +80,8 @@ internal class CrystallineConflictReplayView {
         public List<(float Start, float End)>? GuardCooldowns;
         public List<ReplayStatus> Statuses = [];
         public List<ReplaySign> Signs = [];
+        //only the ones with an icon
+        public List<ReplayCodec.UseSample> Uses = [];
     }
 
     //pickups closer than this are the same kit. only for arenas missing from MedicineKitData
@@ -125,6 +127,9 @@ internal class CrystallineConflictReplayView {
     //by sign
     private readonly uint[] _signIcons = new uint[ReplaySignTracker.Count];
     private readonly bool _hasSigns;
+    private readonly bool _hasUses;
+    //action id -> icon
+    private readonly Dictionary<uint, uint> _actionIcons = [];
     private readonly bool _hasAmplification;
     private readonly CrystallineConflictTeamName _leftTeam;
     private readonly CrystallineConflictTeamName _rightTeam;
@@ -157,6 +162,7 @@ internal class CrystallineConflictReplayView {
     private bool _showAbilities = true;
     private bool _showStatuses = true;
     private bool _showSigns = true;
+    private bool _showUses = true;
     private bool _showAmplification;
     private bool _follow;
     private Track? _selected;
@@ -281,6 +287,17 @@ internal class CrystallineConflictReplayView {
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
         _hasSigns = _tracks.Any(x => x.Signs.Count > 0);
         for(uint i = 0; i < _signIcons.Length; i++) _signIcons[i] = (uint)(_plugin.DataManager.GetExcelSheet<Marker>().GetRowOrDefault(i + 1)?.Icon ?? 0);
+        var actions = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>();
+        foreach(var track in _tracks) {
+            foreach(var use in ReplayCodec.ReadUses(replay.Uses?.GetValueOrDefault(track.Alias))) {
+                if(!_actionIcons.TryGetValue(use.ActionId, out uint icon)) {
+                    icon = actions.GetRowOrDefault(use.ActionId)?.Icon ?? 0;
+                    _actionIcons[use.ActionId] = icon;
+                }
+                if(icon != 0 && icon != NoIcon) track.Uses.Add(use);
+            }
+        }
+        _hasUses = _tracks.Any(x => x.Uses.Count > 0);
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
         _guardActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guard)?.Icon ?? 0;
@@ -466,6 +483,11 @@ internal class CrystallineConflictReplayView {
         if(_hasAmplification) {
             ImGui.Checkbox("Amps and vulns", ref _showAmplification);
             ImGuiHelper.WrappedTooltip("Everything that makes a player deal or take more damage, such as Embolden, Celestial River, Chain Stratagem and Kuzushi, with the seconds left.");
+            ImGui.SameLine();
+        }
+        if(_hasUses) {
+            ImGui.Checkbox("Last action", ref _showUses);
+            ImGuiHelper.WrappedTooltip("The last action each player used, right of their HP bar.");
             ImGui.SameLine();
         }
         if(_circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
@@ -681,6 +703,12 @@ internal class CrystallineConflictReplayView {
                 //above the bar, from its left edge
                 float signs = _showSigns ? DrawSigns(drawList, track, barMin - new Vector2(1f, 2f), iconHeight) : 0;
                 DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track, _showAmplification));
+                //right of the bar, below the row above it
+                int use = _showUses ? ReplayCodec.IndexAt(track.Uses, _time, x => x.Time) : -1;
+                if(use >= 0) {
+                    Vector2 useMin = barMin + new Vector2(width + 3f, -1f);
+                    drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_actionIcons[track.Uses[use].ActionId]), useMin, useMin + new Vector2(iconHeight * UseScale));
+                }
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
@@ -1019,8 +1047,12 @@ internal class CrystallineConflictReplayView {
     }
 
     private const float NameFontSize = 7f;
+    //the game gives this one to follow-up hits, which nobody presses
+    private const uint NoIcon = 405;
     //target marks have empty edges, so they're drawn this much bigger than their place in the row
     private const float SignScale = 1.25f;
+    //the last action, compared to the icons above the bar
+    private const float UseScale = 0.7f;
     //first name and last initial, for the map
     private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 

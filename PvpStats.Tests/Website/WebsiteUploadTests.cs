@@ -40,6 +40,14 @@ public class WebsiteUploadTests {
         return stream.ToArray();
     }
 
+    private static byte[] Uses(params ReplayCodec.UseSample[] samples) {
+        using MemoryStream stream = new();
+        using(BinaryWriter writer = new(stream)) {
+            foreach(var sample in samples) ReplayCodec.Write(writer, sample);
+        }
+        return stream.ToArray();
+    }
+
     //recording starts 10s before the gates open
     internal static CrystallineConflictMatchTimeline Timeline() {
         string me = SampleMatch.Name(0), healer = SampleMatch.Name(1), enemy = SampleMatch.Name(5);
@@ -93,6 +101,7 @@ public class WebsiteUploadTests {
                 Guards = [new() { Player = me, Start = 20, Cracked = 21, End = 23 }, new() { Player = enemy, Start = 30, End = 34 }],
                 Statuses = [new() { Player = enemy, Id = 1343, Start = 21, End = 22, Until = 23 }, new() { Player = enemy, Id = 3053, Start = 24, End = 29, Until = 30, Stacks = 2 }, new() { Player = "Not Here Siren", Id = 1343, Start = 1, End = 2, Until = 3 }],
                 Elixirs = [new() { Player = me, Start = 40, End = 44 }],
+                Uses = new() { [me] = Uses(new(1, 29056), new(2.5f, 41658)) },
                 Signs = [new() { Player = enemy, Sign = 0, Start = 5, End = 25.2f }, new() { Player = "Not Here Siren", Sign = 1, Start = 1, End = 2 }],
             },
         };
@@ -269,6 +278,8 @@ public class WebsiteUploadTests {
         Same("[600,-599,-1,0]", me.GetProperty("h"));
         Same("[0,20]", me.GetProperty("lt"));
         Same("[5,4]", me.GetProperty("lv"));
+        Same("[10,15]", me.GetProperty("ut"));
+        Same("[29056,41658]", me.GetProperty("ua"));
         Same("""{"t":[0,20],"x":[0,30],"z":[0,-40]}""", replay.GetProperty("crystal"));
         Same("""{"t":[200,100],"v":[100,50]}""", replay.GetProperty("position"));
         Same("""{"t":[200,200],"v":[0,250]}""", replay.GetProperty("astra"));

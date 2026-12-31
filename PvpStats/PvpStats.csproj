@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<Authors>SaMo</Authors>
 		<Company></Company>
-		<Version>2.8.0.67</Version>
+		<Version>2.8.0.68</Version>
 		<!-- separate name so it can be installed next to the official plugin -->
 		<AssemblyName>PvpStatsPlus</AssemblyName>
 		<RootNamespace>PvpStats</RootNamespace>

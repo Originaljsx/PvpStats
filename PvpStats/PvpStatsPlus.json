@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Crystalline Conflict matches watched again in the game's duty recorder are no longer saved as new matches.",
+  "Changelog": "* The replay shows the last action each player used, right of their HP bar. Only for matches recorded from this version on.",
   "Tags": [
     "pvp",
     "statistics"

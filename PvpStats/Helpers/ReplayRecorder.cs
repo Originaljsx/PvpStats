@@ -54,6 +54,8 @@ internal class ReplayRecorder {
     //player alias -> the Standard-issue Elixir they are casting
     private readonly Dictionary<string, ReplayElixir> _drinking = [];
     private readonly ReplaySignTracker _signs = new();
+    //player alias -> actions they used
+    private readonly Dictionary<string, MemoryStream> _uses = [];
     private readonly LimitGaugeTrack _limitGauge = new();
     private readonly LimitGaugeReader _limitGaugeReader = new();
     //seconds between kept positions of something that moves
@@ -261,6 +263,19 @@ internal class ReplayRecorder {
         }
     }
 
+    public void AddUse(string alias, float time, uint actionId) {
+        //stored in 2 bytes. pvp actions are all below this
+        if(actionId > ushort.MaxValue) return;
+        lock(_lock) {
+            if(!_uses.TryGetValue(alias, out var stream)) {
+                stream = new();
+                _uses[alias] = stream;
+            }
+            using BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, true);
+            ReplayCodec.Write(writer, new ReplayCodec.UseSample(time, actionId));
+        }
+    }
+
     //drops anything not seen this sample. object ids get reused
     public void EndSample(float time) {
         lock(_lock) {
@@ -297,6 +312,7 @@ internal class ReplayRecorder {
             recording.Statuses = _statuses.Copy();
             recording.Elixirs = [.. _elixirs.Select(x => new ReplayElixir { Player = x.Player, Start = x.Start, End = x.End })];
             recording.Signs = _signs.Copy();
+            recording.Uses = _uses.ToDictionary(x => x.Key, x => x.Value.ToArray());
             return recording;
         }
     }

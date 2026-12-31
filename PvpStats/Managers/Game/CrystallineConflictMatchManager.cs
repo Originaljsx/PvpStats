@@ -444,6 +444,10 @@ internal class CrystallineConflictMatchManager : IDisposable {
                         {actorAlias, new(actor as IBattleChara) }
                     }
                 };
+                //variation 0 is the use, the rest are the hits
+                if(!isPet && effectHeader->AnimationVariation == 0 && effectHeader->ActionType == 1 && _replayRecorder is { } uses && !(_currentMatch?.IsCompleted ?? true)) {
+                    uses.AddUse(actorAlias, (float)(now - uses.Start).TotalSeconds, actionId);
+                }
                 //the first packet is only the animation. the circle appears with the second, ~1s later (SGE, SCH) or ~2s (PCT)
                 //moving Mesotes right as it expires does nothing, the status is already gone
                 bool tooLate = actionId == (uint)LimitBreak.Mesotes2 && !((IPlayerCharacter)actor).StatusList.Any(x => x.StatusId == PersistentAreaEffectData.Circles[actionId].Status);
