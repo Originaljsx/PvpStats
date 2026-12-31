@@ -102,6 +102,7 @@ internal class CrystallineConflictReplayView {
     private readonly List<Kit> _kits = [];
     private readonly List<ReplayMarker> _markers = [];
     private readonly List<ReplayMarker> _circles = [];
+    private readonly List<(LimitBreakEffectData.Effect Effect, Track Track, float Start)> _limitEffects = [];
     //start times
     private readonly List<float> _heatWaves = [];
     //times the feathers spawn
@@ -241,6 +242,11 @@ internal class CrystallineConflictReplayView {
             _markers.Add(marker);
         }
         _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && PersistentAreaEffectData.Circles.ContainsKey(x.Id)).OrderByDescending(x => PersistentAreaEffectData.Circles[x.Id].Radius));
+        foreach(var cast in timeline.LimitBreakCasts ?? []) {
+            if(LimitBreakEffectData.Effects.TryGetValue(cast.ActionId, out var effect) && _tracks.FirstOrDefault(x => x.Alias.Equals(cast.Actor)) is { } caster) {
+                _limitEffects.Add((effect, caster, (float)(cast.Timestamp - replay.Start).TotalSeconds));
+            }
+        }
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
             bool mini = arenaEvent.Kind == ArenaEventKind.Onmyojutsu;
@@ -412,10 +418,12 @@ internal class CrystallineConflictReplayView {
         return found < 0 ? 0 : events[found].Points / divisor;
     }
 
-    private (Vector2 Position, float Rotation, ReplayCodec.PlayerSample Sample)? StateOf(Track track) {
-        int index = ReplayCodec.IndexAt(track.Samples, _time, x => x.Time);
+    private (Vector2 Position, float Rotation, ReplayCodec.PlayerSample Sample)? StateOf(Track track) => StateAt(track, _time);
+
+    private static (Vector2 Position, float Rotation, ReplayCodec.PlayerSample Sample)? StateAt(Track track, float time) {
+        int index = ReplayCodec.IndexAt(track.Samples, time, x => x.Time);
         if(index < 0) return null;
-        var (x, z, rotation) = ReplayRecorder.Interpolate(track.Samples, index, _time);
+        var (x, z, rotation) = ReplayRecorder.Interpolate(track.Samples, index, time);
         return (new(x, z), rotation, track.Samples[index]);
     }
 
@@ -490,9 +498,9 @@ internal class CrystallineConflictReplayView {
             ImGuiHelper.WrappedTooltip("The last action each player used, right of their HP bar.");
             ImGui.SameLine();
         }
-        if(_circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
+        if(_limitEffects.Count > 0 || _circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
             ImGui.Checkbox("LBs", ref _showLimitBreaks);
-            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left.");
+            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left. Also Contradance, Sky High and Sky Shatter.");
             ImGui.SameLine();
         }
         if(_circles.Any(x => !PersistentAreaEffectData.IsLimitBreak(x.Id))) {
@@ -755,6 +763,17 @@ internal class CrystallineConflictReplayView {
         return true;
     }
 
+    //false like DrawModel
+    private bool DrawEffect(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, float time, Vector2 point, float zoom) {
+        if(_plugin.Configuration.SimpleReplayMapCC) return false;
+        var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{effect.Image}.png");
+        if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
+        var half = new Vector2(effect.Width / 2f * zoom);
+        var (min, max) = effect.FrameAt(time);
+        drawList.AddImage(image.Handle, point - half, point + half, min, max);
+        return true;
+    }
+
     //neither the crystal's nor the robots' heading is recorded, so this is the way they last moved
     private static float? Heading(Vector2 from, Vector2 to) => Vector2.Distance(from, to) > 0.3f ? MathF.Atan2(to.X - from.X, to.Y - from.Y) : null;
 
@@ -854,6 +873,24 @@ internal class CrystallineConflictReplayView {
                 Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
             });
             if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
+        }
+        foreach(var (effect, track, start) in _limitEffects) {
+            float time = _time - start;
+            if(!_showLimitBreaks || time < 0 || time >= effect.Seconds) continue;
+            if(StateAt(track, effect.FollowsPlayer ? _time : start + LimitBreakEffectData.LandedSeconds) is not { } state) continue;
+            //a knockout ends the dance
+            if(effect.FollowsPlayer && state.Sample.Hp == 0) continue;
+            var point = toScreen(state.Position);
+            bool drawn = DrawEffect(drawList, effect, time, point, zoom);
+            if(time >= effect.RangeSeconds) continue;
+            uint team = ImGui.GetColorU32(track.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
+            float r = zoom * effect.Radius;
+            if(!drawn) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
+            edges.Add(() => {
+                drawList.AddCircle(point, r, team | 0xFF000000, 64, 2.5f);
+                Label(point - new Vector2(0, r + 9f * scale), effect.Name);
+            });
+            if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(effect.Tip);
         }
         foreach(var draw in edges) draw();
 

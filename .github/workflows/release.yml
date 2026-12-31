@@ -72,8 +72,8 @@ jobs:
           size=$(stat -c %s "$zip")
           echo "Version $built, $size bytes"
           [ "$built" = "${{ steps.plan.outputs.version }}" ] || { echo "::error::The package says $built"; exit 1; }
-          # Should be ~7.5 MB. ~63 MB means an old build got packed in.
-          [ "$size" -lt 10000000 ] || { echo "::error::The package is too big"; exit 1; }
+          # Should be ~10 MB. ~63 MB means an old build got packed in.
+          [ "$size" -lt 20000000 ] || { echo "::error::The package is too big"; exit 1; }
           jq -r '.Changelog // ""' PvpStats/PvpStatsPlus.json > "$RUNNER_TEMP/notes.md"
 
       - uses: actions/upload-artifact@v7

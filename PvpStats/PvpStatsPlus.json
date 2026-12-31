@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* The replay shows the last action each player used, right of their HP bar. Only for matches recorded from this version on.",
+  "Changelog": "* The replay shows the animations of Contradance, Sky High and Sky Shatter.",
   "Tags": [
     "pvp",
     "statistics"
