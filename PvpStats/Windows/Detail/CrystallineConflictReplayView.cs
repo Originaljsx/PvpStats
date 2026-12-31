@@ -480,7 +480,7 @@ internal class CrystallineConflictReplayView {
         ImGui.SameLine();
         if(_hasStatuses) {
             ImGui.Checkbox("Buffs and CC", ref _showStatuses);
-            ImGuiHelper.WrappedTooltip("Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, Death Link from the ninja's limit break, and crowd control, with the seconds left.");
+            ImGuiHelper.WrappedTooltip("Guard, Chiten, Snake Scales, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, Death Link from the ninja's limit break, and crowd control, with the seconds left.");
             ImGui.SameLine();
         }
         if(_hasSigns) {
