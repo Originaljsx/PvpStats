@@ -40,8 +40,7 @@ internal class CrystallineConflictReplayView {
         ["chocobastion"] = (18f, 18f),
         ["mesotes"] = (10.8f, 10.6f),
         ["doton"] = (10f, 10f),
-        ["saltblue"] = (10.2f, 10.12f),
-        ["saltred"] = (10.2f, 10.12f),
+        ["saltpuddle"] = (10f, 10f),
         ["seraph"] = (1.2f, 1.29f),
         ["bishop"] = (1.2f, 1.12f),
     };
@@ -761,7 +760,7 @@ internal class CrystallineConflictReplayView {
     }
 
     //false in Simple 2D or if the picture isn't loaded. heading 0 is south, pi/2 is east
-    private bool DrawModel(ImDrawListPtr drawList, string name, Vector2 point, float heading, float zoom) {
+    private bool DrawModel(ImDrawListPtr drawList, string name, Vector2 point, float heading, float zoom, float opacity = 1f) {
         if(_plugin.Configuration.SimpleReplayMapCC) return false;
         var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{name}.png");
         if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
@@ -777,19 +776,24 @@ internal class CrystallineConflictReplayView {
         float half = width / 2f * MathF.Max(least * zoom, pixels * ImGuiHelpers.GlobalScale / longest);
         Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * half;
         Vector2 right = new(down.Y, -down.X);
-        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down);
+        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down, Vector2.Zero, Vector2.UnitX, Vector2.One, Vector2.UnitY, White(opacity));
         return true;
     }
 
     //false like DrawModel
-    private bool DrawEffect(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, float time, Vector2 point, float heading, float zoom) {
+    private bool DrawEffect(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, float time, Vector2 point, float heading, float zoom) =>
+        DrawFrame(drawList, effect, effect.FrameNumber(time), point, heading, zoom, 1f);
+
+    private static uint White(float opacity) => ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, opacity));
+
+    private bool DrawFrame(ImDrawListPtr drawList, LimitBreakEffectData.Effect effect, int frame, Vector2 point, float heading, float zoom, float opacity) {
         if(_plugin.Configuration.SimpleReplayMapCC) return false;
         var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{effect.Image}.png");
         if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
         Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * effect.Width / 2f * zoom;
         Vector2 right = new(down.Y, -down.X);
-        var (min, max) = effect.FrameAt(time);
-        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down, min, new Vector2(max.X, min.Y), max, new Vector2(min.X, max.Y));
+        var (min, max) = effect.Frame(frame);
+        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down, min, new Vector2(max.X, min.Y), max, new Vector2(min.X, max.Y), White(opacity));
         return true;
     }
 
@@ -882,8 +886,23 @@ internal class CrystallineConflictReplayView {
             float r = zoom * circle.Radius;
             string model = PersistentAreaEffectData.Model(marker.Id, friendly);
             bool fills = PersistentAreaEffectData.FillsCircle(model);
-            if(!fills || !DrawModel(drawList, model, point, 0, zoom)) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
+            float placed = _time - marker.Start;
+            float shown = 1f;
+            float heading = 0;
+            var starting = PersistentAreaEffectData.Placed(marker.Id, friendly);
+            if(starting != null) {
+                shown = Math.Clamp((placed - PersistentAreaEffectData.AppearFrom) / (PersistentAreaEffectData.AppearUntil - PersistentAreaEffectData.AppearFrom), 0f, 1f);
+                if(marker.Id != PersistentAreaEffectData.SaltedEarth) heading = PersistentAreaEffectData.Spin * placed;
+            }
+            if(!fills || !DrawModel(drawList, model, point, heading, zoom, shown)) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
             if(!fills) DrawModel(drawList, model, point, 0, zoom);
+            if(marker.Id == PersistentAreaEffectData.SaltedEarth) {
+                float step = placed / PersistentAreaEffectData.LightSeconds;
+                var light = PersistentAreaEffectData.Light(friendly);
+                DrawFrame(drawList, light, (int)step % PersistentAreaEffectData.Lights, point, 0, zoom, shown * (1 - step % 1));
+                DrawFrame(drawList, light, ((int)step + 1) % PersistentAreaEffectData.Lights, point, 0, zoom, shown * (step % 1));
+            }
+            if(starting is { } placing && placed < placing.Seconds) DrawEffect(drawList, placing, placed, point, 0, zoom);
             edges.Add(() => {
                 //both teams' Mesotes are blue, so the edge has to tell them apart
                 bool thick = model == "mesotes";

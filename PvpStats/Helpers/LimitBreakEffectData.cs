@@ -23,8 +23,9 @@ public static class LimitBreakEffectData {
         float LandsAfter = float.PositiveInfinity, bool Turns = false, LimitBreak? Until = null, string Tip = "") {
         public float Seconds => Frames / FramesPerSecond;
 
-        public (Vector2 Min, Vector2 Max) FrameAt(float time) {
-            int frame = Math.Clamp((int)(time * FramesPerSecond), 0, Frames - 1);
+        public int FrameNumber(float time) => Math.Clamp((int)(time * FramesPerSecond), 0, Frames - 1);
+
+        public (Vector2 Min, Vector2 Max) Frame(int frame) {
             Vector2 size = new(1f / Columns, 1f / ((Frames + Columns - 1) / Columns));
             var min = new Vector2(frame % Columns, frame / Columns) * size;
             return (min, min + size);

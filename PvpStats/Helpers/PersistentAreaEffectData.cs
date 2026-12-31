@@ -22,12 +22,30 @@ public static class PersistentAreaEffectData {
         SummonSeraph => "seraph",
         BishopAutoturret => "bishop",
         Doton => "doton",
-        SaltedEarth => friendly ? "saltblue" : "saltred",
+        SaltedEarth => "saltpuddle",
         _ => "mesotes",
     };
 
+    //plays over the picture when it's placed, and again when Mesotes is moved
+    public static LimitBreakEffectData.Effect? Placed(uint id, bool friendly) => id switch {
+        (uint)LimitBreak.Mesotes or (uint)LimitBreak.Mesotes2 => new("Mesotes", "mesotesplaced", 22f, 44, 7),
+        SaltedEarth => new("Salted Earth", friendly ? "saltblueplaced" : "saltredplaced", 20f, 35, 6),
+        _ => null,
+    };
+
+    //seconds until the picture under that is fully there
+    public const float AppearFrom = 0.4f;
+    public const float AppearUntil = 1f;
+    //Mesotes, radians per second
+    public const float Spin = 0.315f;
+
+    //the lightning of Salted Earth, pictures that fade into each other
+    public const int Lights = 8;
+    public const float LightSeconds = 1f / 3;
+    public static LimitBreakEffectData.Effect Light(bool friendly) => new("Salted Earth", friendly ? "saltbluelight" : "saltredlight", 10f, Lights, 4);
+
     //the rest stand in the middle of their circle
-    public static bool FillsCircle(string model) => model is "mesotes" or "doton" or "saltblue" or "saltred";
+    public static bool FillsCircle(string model) => model is "mesotes" or "doton" or "saltpuddle";
 
     private static readonly Circle Mesotes = new("Mesotes", 5f, 15.1f, 3118, "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.");
 

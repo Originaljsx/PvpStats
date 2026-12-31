@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the limit breaks of all jobs are animated. Relentless Rush, Terminal Trigger, Tenebrae Lemurum, Celestial River, Megaflare and Everlasting Flight show their range.",
+  "Changelog": "* Replay: Mesotes and Salted Earth are animated. Mesotes starts over each time it is moved.",
   "Tags": [
     "pvp",
     "statistics"
