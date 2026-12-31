@@ -31,6 +31,7 @@ public static class ReplayStatusData {
         (Paean, null),
         (WardensGrace, null),
         (3248, null), //Resilience, from Purify
+        (3191, null), //Death Link, from Seiton Tenchu
         (1343, null), //Stun
         (1347, null), //Silence
         (3219, null), //Deep Freeze
