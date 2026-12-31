@@ -4,6 +4,9 @@ namespace PvpStats.Types.Action;
 public class ActionAnalytics {
 
     public int Impacts { get; set; }
+    //shown as hits, see TargetedActionAnalytics.WithHits. averages still use Impacts
+    [BsonIgnore]
+    public int Hits { get; set; }
     //public int FriendlyTargets { get; set; }
     //public int HostileTargets { get; set; }
     //public int UnknownTargets { get; set; }
@@ -43,6 +46,7 @@ public class ActionAnalytics {
     public static ActionAnalytics operator +(ActionAnalytics a, ActionAnalytics b) {
         return new ActionAnalytics() {
             Impacts = a.Impacts + b.Impacts,
+            Hits = a.Hits + b.Hits,
             StatusHits = a.StatusHits + b.StatusHits,
             StatusMisses = a.StatusMisses + b.StatusMisses,
             //FriendlyTargets = a.FriendlyTargets + b.FriendlyTargets,

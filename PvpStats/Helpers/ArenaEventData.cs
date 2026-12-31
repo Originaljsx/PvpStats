@@ -136,9 +136,10 @@ public static class ArenaEventData {
         { Devour, (ReplayMarkerKind.Antlion, "Devour", 6f) },
     };
 
-    //these NPCs are always in the object table, so only show them around their casts
+    //these NPCs are always in the object table, so only show them during their casts
     public static bool IsSandpitCreature(ReplayMarkerKind kind) => kind is ReplayMarkerKind.Antlion or ReplayMarkerKind.Sabotender or ReplayMarkerKind.Acutender;
-    public const float CreatureBeforeSeconds = 2f;
+    //both casts start at once
+    public const float DevourAfterLandslipSeconds = 2f;
 
     //feathers spawning to launch
     public const float FeatherSeconds = 20f;
@@ -164,6 +165,10 @@ public static class ArenaEventData {
     public const float MiniSeconds = 15f;
     public const uint HeatWave = 3754;
     public const uint BlackfeatherBoost = 2995;
+    //also ends on death
+    public const float BlackfeatherSeconds = 30f;
+    //from the launch to getting it
+    public const float BlackfeatherDelay = 2f;
 
     //bombs or feathers seen within this time are the same event
     public const double WaveSeconds = 100;

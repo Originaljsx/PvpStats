@@ -164,6 +164,29 @@ public class ActionAnalyticsTests {
     }
 
     [Fact]
+    public void Effects_on_the_caster_are_not_hits() {
+        const uint Paean = 29400, HarmonicArrow = 29392;
+        const string player = "A", ally = "B", enemy = "C";
+        CrystallineConflictMatchTimeline timeline = new() {
+            PlayerTargetedActionAnalytics = new() {
+                [player] = new() {
+                    //15 on an ally, 2 on themselves
+                    [Paean] = new() { Casts = 17, Targets = 17, PlayerAnalytics = { [ally] = new() { Impacts = 15 }, [player] = new() { Impacts = 32 } } },
+                    //reflected damage, never a target
+                    [HarmonicArrow] = new() { Casts = 10, Targets = 14, PlayerAnalytics = { [enemy] = new() { Impacts = 14, Damage = 70_000 }, [player] = new() { Impacts = 20, Damage = 5_000 } } },
+                },
+            },
+        };
+        var actions = timeline.CreatePlayerTargetedActionSets()![player];
+        Assert.Equal((15, 2), (actions[Paean].PlayerAnalytics[ally].Hits, actions[Paean].PlayerAnalytics[player].Hits));
+        var arrow = actions[HarmonicArrow].PlayerAnalytics;
+        Assert.Equal((14, 0), (arrow[enemy].Hits, arrow[player].Hits));
+        Assert.Equal((5_000f, 500f), (arrow[enemy].AverageDamage, arrow[player].AverageDamage));
+        //what's saved stays the same
+        Assert.Equal(32, timeline.PlayerTargetedActionAnalytics[player][Paean].PlayerAnalytics[player].Impacts);
+    }
+
+    [Fact]
     public void No_action_is_in_two_sets() {
         var actions = Types.Display.Action.ActionSet.Sets.SelectMany(x => x.Actions.Keys).ToList();
         Assert.Equal(actions.Count, actions.Distinct().Count());

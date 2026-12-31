@@ -3,11 +3,14 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using PvpStats.Helpers;
+using PvpStats.Services.Website;
+using PvpStats.Types.Action;
 using PvpStats.Types.Match;
 using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 
@@ -16,6 +19,42 @@ namespace PvpStats.Windows.Detail;
 //"Replay" tab of the match details. top-down playback on the game's map
 internal class CrystallineConflictReplayView {
     private const float MapTextureSize = 2048f;
+    //images/arenas. yalms along each side
+    private const float ArenaImageYalms = 256f;
+    //images/models, from above and facing south. width of the picture and longest side of the model in yalms
+    private static readonly Dictionary<string, (float Width, float Longest)> Models = new() {
+        ["crystal"] = (4.2f, 8.34f),
+        ["yojimbo"] = (6.2f, 6.14f),
+        ["onmyoji"] = (4.4f, 6.27f),
+        ["antlion"] = (13.2f, 13f),
+        ["sabotender"] = (3f, 4.04f),
+        ["acutender"] = (3.6f, 7.3f),
+        ["bomb"] = (5.4f, 4.98f),
+        ["bomborb"] = (3f, 3.55f),
+        ["feather"] = (6.4f, 6.28f),
+        ["tornado"] = (9.2f, 9.06f),
+        ["swiftorb"] = (4.6f, 4.4f),
+        ["gold"] = (3.8f, 3.42f),
+        ["geyser"] = (12.4f, 12.32f),
+        ["chocobastion"] = (18f, 18f),
+        ["mesotes"] = (10.8f, 10.6f),
+        ["doton"] = (10f, 10f),
+        ["saltblue"] = (10.2f, 10.12f),
+        ["saltred"] = (10.2f, 10.12f),
+        ["seraph"] = (1.2f, 1.29f),
+        ["bishop"] = (1.2f, 1.12f),
+    };
+    //zoomed out, they're drawn bigger than they are, up to this many pixels
+    private const float ModelPixels = 48f;
+    //the crystal is in the way at its real size
+    private const float CrystalScale = 0.5f;
+    private const float CrystalPixels = 30f;
+    //pickups, since there can be many at once
+    private const float PickupPixels = 28f;
+    private const float FeatherPixels = 38f;
+    //radians a second
+    private const float TornadoSpin = 6f;
+    private static readonly string[] ViewLabels = ["2D", "Simple 2D"];
     private static readonly string[] SpeedLabels = ["0.5x", "1x", "2x", "4x", "8x"];
     private static readonly float[] Speeds = [0.5f, 1f, 2f, 4f, 8f];
 
@@ -24,16 +63,23 @@ internal class CrystallineConflictReplayView {
         public Job? Job;
         public bool Friendly;
         public bool Local;
+        //null if they stayed
+        public float? LeftAt;
         public uint MaxHp;
         public List<ReplayCodec.PlayerSample> Samples = [];
         //empty if not recorded
         public List<LimitGaugeTrack.Sample> LimitGauge = [];
         //shrunk by the Onmyoji
         public List<(float From, float To)> Minis = [];
+        //caught a feather
+        public List<(float From, float To)> Boosts = [];
         //casting Standard-issue Elixir
         public List<(float From, float To)> Elixirs = [];
         public List<ReplayGuard> Guards = [];
+        //null if not recorded
+        public List<(float Start, float End)>? GuardCooldowns;
         public List<ReplayStatus> Statuses = [];
+        public List<ReplaySign> Signs = [];
     }
 
     //pickups closer than this are the same kit. only for arenas missing from MedicineKitData
@@ -69,23 +115,33 @@ internal class CrystallineConflictReplayView {
     private readonly uint _miniIcon;
     private readonly uint _guardIcon;
     private readonly uint _guardHalvedIcon;
+    //the action's, for the cooldown
+    private readonly uint _guardActionIcon;
     //status id -> icon
     private readonly Dictionary<uint, uint> _statusIcons = [];
+    //icon -> tooltip
+    private readonly Dictionary<uint, string> _iconTips = [];
     private readonly bool _hasStatuses;
+    //by sign
+    private readonly uint[] _signIcons = new uint[ReplaySignTracker.Count];
+    private readonly bool _hasSigns;
     private readonly CrystallineConflictTeamName _leftTeam;
     private readonly CrystallineConflictTeamName _rightTeam;
     private readonly float _matchStart;
     private readonly float _begin;
     private readonly float _end;
 
-    //bounds of all recorded positions, including the spawn rooms
+    //bounds of all recorded positions. the spawns are at the ends
     private readonly Vector2 _arenaMin;
     private readonly Vector2 _arenaMax;
     private readonly string? _mapPath;
     private readonly float _mapScale = 1f;
     private readonly Vector2 _mapOffset;
+    private readonly string? _arenaImage;
+    private readonly Vector2 _arenaMiddle;
 
-    //_centre is a world position, zoom is relative to fitting the whole arena
+    //_centre is a world position, null until they move or zoom. zoom is relative to fitting everywhere the players went
+    private Vector2? _picked;
     private Vector2 _centre;
     private float _zoom = 1f;
     private bool _dragged;
@@ -96,7 +152,10 @@ internal class CrystallineConflictReplayView {
     private bool _showNames = true;
     private bool _showKits = true;
     private bool _showArena = true;
+    private bool _showLimitBreaks = true;
+    private bool _showAbilities = true;
     private bool _showStatuses = true;
+    private bool _showSigns = true;
     private bool _follow;
     private Track? _selected;
 
@@ -119,6 +178,7 @@ internal class CrystallineConflictReplayView {
         _leftTeam = match.LocalPlayerTeam?.TeamName ?? CrystallineConflictTeamName.Astra;
         _rightTeam = _leftTeam == CrystallineConflictTeamName.Astra ? CrystallineConflictTeamName.Umbra : CrystallineConflictTeamName.Astra;
 
+        var left = match.PostMatch == null ? [] : WebsiteMatch.Left(match);
         foreach(var (alias, data) in replay.Players) {
             var player = match.Players?.FirstOrDefault(x => x.Alias.Equals(alias));
             //seen before the match started, but not in it
@@ -130,12 +190,15 @@ internal class CrystallineConflictReplayView {
                 Job = player.Job,
                 Friendly = player.Team == _leftTeam,
                 Local = match.LocalPlayer is not null && match.LocalPlayer.Equals(player.Alias),
+                LeftAt = left.Any(x => x.Player.Alias.Equals(player.Alias)) ? samples[^1].Time : null,
                 MaxHp = replay.MaxHp.TryGetValue(alias, out uint maxHp) ? maxHp : 0,
                 Samples = samples,
                 LimitGauge = LimitGaugeTrack.Read(replay.LimitGauge?.GetValueOrDefault(alias)),
                 Elixirs = [.. (replay.Elixirs ?? []).Where(x => x.Player == alias).Select(x => (x.Start, x.End))],
                 Guards = [.. (replay.Guards ?? []).Where(x => x.Player == alias)],
+                GuardCooldowns = GuardStarts(alias) is { } starts ? ReplayStatusData.GuardCooldowns(starts, samples) : null,
                 Statuses = [.. (replay.Statuses ?? []).Where(x => x.Player == alias)],
+                Signs = [.. (replay.Signs ?? []).Where(x => x.Player == alias)],
             });
         }
         _tracks = [.. _tracks.OrderByDescending(x => x.Friendly).ThenBy(x => x.Job)];
@@ -161,16 +224,10 @@ internal class CrystallineConflictReplayView {
             if(marker.Kind == ReplayMarkerKind.Cast) {
                 //also skips bomb casts, the fuse already shows the timer
                 if(!ArenaEventData.Casts.TryGetValue(marker.Id, out var cast)) continue;
-                if(ArenaEventData.IsSandpitCreature(cast.Caster)) {
-                    Vector2 position = new(marker.X, marker.Z);
-                    float from = marker.Start - ArenaEventData.CreatureBeforeSeconds, to = marker.End;
-                    //the antlion casts twice at once
-                    int same = _creatures.FindIndex(x => x.Kind == cast.Caster && Vector2.Distance(x.Position, position) < 2f && from <= x.To && to >= x.From);
-                    if(same >= 0) {
-                        _creatures[same] = (cast.Caster, position, Math.Min(_creatures[same].From, from), Math.Max(_creatures[same].To, to));
-                    } else {
-                        _creatures.Add((cast.Caster, position, from, to));
-                    }
+                //the antlion only comes out once Landslip has landed
+                if(ArenaEventData.IsSandpitCreature(cast.Caster) && marker.Id != ArenaEventData.Landslip) {
+                    float from = marker.Id == ArenaEventData.Devour ? marker.End - ArenaEventData.DevourAfterLandslipSeconds : marker.Start;
+                    _creatures.Add((cast.Caster, new(marker.X, marker.Z), from, marker.End));
                 }
             }
             _markers.Add(marker);
@@ -178,13 +235,14 @@ internal class CrystallineConflictReplayView {
         _circles.AddRange(_markers.Where(x => x.Kind == ReplayMarkerKind.LimitCircle && PersistentAreaEffectData.Circles.ContainsKey(x.Id)).OrderByDescending(x => PersistentAreaEffectData.Circles[x.Id].Radius));
         foreach(var arenaEvent in timeline.ArenaEvents ?? []) {
             if(arenaEvent.Kind == ArenaEventKind.HeatWave) _heatWaves.Add((float)(arenaEvent.Timestamp - replay.Start).TotalSeconds);
-            if(arenaEvent.Kind == ArenaEventKind.Onmyojutsu) {
-                float from = (float)(arenaEvent.Timestamp - replay.Start).TotalSeconds;
+            bool mini = arenaEvent.Kind == ArenaEventKind.Onmyojutsu;
+            if(mini || arenaEvent.Kind == ArenaEventKind.Turbulence) {
+                float from = (float)(arenaEvent.Timestamp - replay.Start).TotalSeconds + (mini ? 0f : ArenaEventData.BlackfeatherDelay);
                 foreach(var track in _tracks.Where(x => arenaEvent.Players.Contains(x.Alias.FullName))) {
                     //also ends on death
                     int knockout = track.Samples.FindIndex(x => x.Time > from && x.Hp == 0);
-                    float to = from + ArenaEventData.MiniSeconds;
-                    track.Minis.Add((from, knockout < 0 ? to : Math.Min(to, track.Samples[knockout].Time)));
+                    float to = from + (mini ? ArenaEventData.MiniSeconds : ArenaEventData.BlackfeatherSeconds);
+                    (mini ? track.Minis : track.Boosts).Add((from, knockout < 0 ? to : Math.Min(to, track.Samples[knockout].Time)));
                 }
             }
         }
@@ -198,18 +256,33 @@ internal class CrystallineConflictReplayView {
             if(_winds.Count == 0 || feather.Start > _winds[^1] + 30f) _winds.Add(feather.Start);
             FindCatch(feather);
         }
-        uint StatusIcon(uint id) => _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id)?.Icon ?? 0;
+        uint StatusIcon(uint id) {
+            if(_plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id) is not { } status) return 0;
+            _iconTips[status.Icon] = $"{status.Name.ExtractText()}: {status.Description.ExtractText()}";
+            return status.Icon;
+        }
         _windIcon = StatusIcon(ArenaEventData.BlackfeatherBoost);
         _miniIcon = StatusIcon(ArenaEventData.Mini);
         _heatWaveIcon = StatusIcon(ArenaEventData.HeatWave);
         _guardIcon = StatusIcon(MitigationData.Guard);
         _guardHalvedIcon = StatusIcon(MitigationData.GuardHalved);
         foreach(var (id, _) in ReplayStatusData.Statuses) _statusIcons[id] = StatusIcon(id);
+        _statusIcons[ReplayStatusData.SwiftSprint] = StatusIcon(ReplayStatusData.SwiftSprint);
+        uint hardcore = _statusIcons[ReplayStatusData.Hardcore] = StatusIcon(ReplayStatusData.Hardcore);
+        for(uint i = 1; i < ReplayStatusData.HardcoreStacks; i++) _iconTips[hardcore + i] = _iconTips.GetValueOrDefault(hardcore, "");
         _hasStatuses = replay.Guards != null || replay.Statuses != null;
+        _hasSigns = _tracks.Any(x => x.Signs.Count > 0);
+        for(uint i = 0; i < _signIcons.Length; i++) _signIcons[i] = (uint)(_plugin.DataManager.GetExcelSheet<Marker>().GetRowOrDefault(i + 1)?.Icon ?? 0);
         _hasKits = replay.Pickups != null;
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
+        _guardActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guard)?.Icon ?? 0;
+        _iconTips[_kitIcon] = "Standard-issue Elixir: Restores HP and MP to maximum when the cast finishes.";
         var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
         var arena = MatchHelper.GetArena(match.TerritoryId);
+        if(arena != null) {
+            _arenaImage = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "arenas", $"{arena}.jpg");
+            _arenaMiddle = arena is CrystallineConflictMap.BaysideBattleground or CrystallineConflictMap.ArcheiaHarmonias ? new(100) : Vector2.Zero;
+        }
         //custom matches can disable kits
         bool kitsOff = match.MatchType == CrystallineConflictMatchType.Custom && pickups.Count == 0;
         if(_hasKits && !kitsOff && arena != null && MedicineKitData.Spots.TryGetValue(arena.Value, out var spots)) {
@@ -235,9 +308,8 @@ internal class CrystallineConflictReplayView {
             min = new(-100);
             max = new(100);
         }
-        _arenaMin = min - new Vector2(22);
-        _arenaMax = max + new Vector2(22);
-        _centre = (_arenaMin + _arenaMax) / 2f;
+        _arenaMin = min;
+        _arenaMax = max;
 
         var map = _plugin.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(match.TerritoryId)?.Map.ValueNullable;
         if(map != null) {
@@ -248,6 +320,12 @@ internal class CrystallineConflictReplayView {
                 _mapOffset = new(map.Value.OffsetX, map.Value.OffsetY);
             }
         }
+    }
+
+    //older recordings only have Guards in the timeline
+    private IEnumerable<float>? GuardStarts(string alias) {
+        if(_timeline.Replay?.Guards is { } guards) return guards.Where(x => x.Player == alias).Select(x => x.Start);
+        return _timeline.KeyActions?.Where(x => x.Actor == alias && KeyActionData.GuardActions.Contains(x.ActionId)).Select(x => (float)(x.Timestamp - _start).TotalSeconds);
     }
 
     //of the players who got the boost, the one closest to the feather. older recordings don't have feather positions
@@ -316,6 +394,8 @@ internal class CrystallineConflictReplayView {
         return (new(x, z), rotation, track.Samples[index]);
     }
 
+    private bool HasLeft(Track track) => _time > track.LeftAt;
+
     //0-1, null if not recorded
     private float? LimitGaugeOf(Track track) {
         int index = ReplayCodec.IndexAt(track.LimitGauge, _time, x => x.Time);
@@ -367,12 +447,27 @@ internal class CrystallineConflictReplayView {
         ImGui.SameLine();
         if(_hasStatuses) {
             ImGui.Checkbox("Buffs and CC", ref _showStatuses);
-            ImGuiHelper.WrappedTooltip("Guard, Chiten, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.");
+            ImGuiHelper.WrappedTooltip("Guard, Chiten, Mesotes and Lype from the sage's limit break, the Warden's Paean and Warden's Grace, Resilience from Purify, the paladin's and dark knight's invulnerability, and crowd control, with the seconds left.");
             ImGui.SameLine();
         }
-        if(_markers.Count > 0 || _heatWaves.Count > 0) {
+        if(_hasSigns) {
+            ImGui.Checkbox("Marks", ref _showSigns);
+            ImGuiHelper.WrappedTooltip("Target marks, like Attack 1. Only your team's, since the game doesn't show you the enemy's.");
+            ImGui.SameLine();
+        }
+        if(_circles.Any(x => PersistentAreaEffectData.IsLimitBreak(x.Id))) {
+            ImGui.Checkbox("LBs", ref _showLimitBreaks);
+            ImGuiHelper.WrappedTooltip("The circles of Mesotes and Advent of Chocobastion, with the seconds left.");
+            ImGui.SameLine();
+        }
+        if(_circles.Any(x => !PersistentAreaEffectData.IsLimitBreak(x.Id))) {
+            ImGui.Checkbox("Abilities", ref _showAbilities);
+            ImGuiHelper.WrappedTooltip("The circles of Seraph, Bishop Autoturret, Doton and Salted Earth, with the seconds left.");
+            ImGui.SameLine();
+        }
+        if(_markers.Any(x => x.Kind != ReplayMarkerKind.LimitCircle) || _heatWaves.Count > 0) {
             ImGui.Checkbox("Events", ref _showArena);
-            ImGuiHelper.WrappedTooltip("The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures, and the circles of Mesotes, Advent of Chocobastion, Seraph, Bishop Autoturret, Doton and Salted Earth. A number is the seconds until it goes off.");
+            ImGuiHelper.WrappedTooltip("The arena's events: bombs and the orbs they leave, feathers, tornadoes and green orbs, the clockwork yojimbo and onmyoji and Kageyama's gold, geysers and sandpit creatures. A number is the seconds until it goes off.");
             ImGui.SameLine();
         }
         if(_hasKits) {
@@ -383,12 +478,20 @@ internal class CrystallineConflictReplayView {
         ImGui.Checkbox("Follow", ref _follow);
         ImGuiHelper.WrappedTooltip("Keep the selected player in the middle. Click a player on the map or in the list to select them.");
         ImGui.SameLine();
+        ImGui.SetNextItemWidth(100f * ImGuiHelpers.GlobalScale);
+        int view = _plugin.Configuration.SimpleReplayMapCC ? 1 : 0;
+        if(ImGui.Combo("##replayView", ref view, ViewLabels, ViewLabels.Length)) {
+            _plugin.Configuration.SimpleReplayMapCC = view == 1;
+            _plugin.Configuration.Save();
+        }
+        ImGuiHelper.WrappedTooltip("2D shows the arena from above. Simple 2D shows the game's map.");
+        ImGui.SameLine();
         if(ImGui.Button("Reset view")) {
-            _centre = (_arenaMin + _arenaMax) / 2f;
+            _picked = null;
             _zoom = 1f;
             _follow = false;
         }
-        ImGuiHelper.WrappedTooltip("Scroll to zoom, drag to move the map.");
+        ImGuiHelper.WrappedTooltip("Scroll to zoom, drag to move.");
         var lastKnockout = _knockouts.LastOrDefault(x => x.Time <= _time && _time - x.Time < 6f);
         if(lastKnockout.Text != null) {
             ImGui.SameLine();
@@ -435,26 +538,29 @@ internal class CrystallineConflictReplayView {
         bool active = ImGui.IsItemActive();
         var io = ImGui.GetIO();
 
-        //fit the arena, then apply the zoom
-        var world = _arenaMax - _arenaMin;
-        float fit = MathF.Min(size.X / world.X, size.Y / world.Y);
+        //fit the players between the edges and below the gauge, then apply the zoom
+        float scale = ImGuiHelpers.GlobalScale;
+        float edge = 24f * scale, above = 84f * scale, below = 34f * scale;
+        var world = Vector2.Max(_arenaMax - _arenaMin, Vector2.One);
+        float fit = MathF.Min(MathF.Max(50f, size.X - 2f * edge) / world.X, MathF.Max(50f, size.Y - above - below) / world.Y);
         float zoom = fit * _zoom;
+        _centre = _picked ?? (_arenaMin + _arenaMax) / 2f - new Vector2(0, (above - below) / 2f / fit);
 
         if(_follow && _selected != null && StateOf(_selected) is { } followed) {
-            _centre = Vector2.Lerp(_centre, followed.Position, 0.2f);
+            _picked = _centre = Vector2.Lerp(_centre, followed.Position, 0.2f);
         }
         if(hovered && io.MouseWheel != 0) {
             //zoom towards the cursor
             Vector2 cursorWorld = _centre + (io.MousePos - origin - size / 2f) / zoom;
             _zoom = Math.Clamp(_zoom * MathF.Pow(1.2f, io.MouseWheel), 0.5f, 12f);
             zoom = fit * _zoom;
-            _centre = cursorWorld - (io.MousePos - origin - size / 2f) / zoom;
+            _picked = _centre = cursorWorld - (io.MousePos - origin - size / 2f) / zoom;
         }
         if(ImGui.IsItemActivated()) _dragged = false;
         if(active && io.MouseDelta != Vector2.Zero) {
             if(io.MouseDragMaxDistanceSqr[0] > 9f) _dragged = true;
             if(_dragged) {
-                _centre -= io.MouseDelta / zoom;
+                _picked = _centre -= io.MouseDelta / zoom;
                 _follow = false;
             }
         }
@@ -464,7 +570,11 @@ internal class CrystallineConflictReplayView {
         drawList.PushClipRect(origin, origin + size, true);
         drawList.AddRectFilled(origin, origin + size, 0xFF14110F);
 
-        if(_mapPath != null) {
+        var image = _arenaImage == null || _plugin.Configuration.SimpleReplayMapCC ? null : _plugin.TextureProvider.GetFromFile(_arenaImage).GetWrapOrDefault();
+        if(image != null) {
+            var half = new Vector2(ArenaImageYalms / 2f);
+            drawList.AddImage(image.Handle, ToScreen(_arenaMiddle - half), ToScreen(_arenaMiddle + half));
+        } else if(_mapPath != null) {
             //visible part of the map texture
             Vector2 worldMin = _centre - size / 2f / zoom;
             Vector2 worldMax = _centre + size / 2f / zoom;
@@ -486,23 +596,28 @@ internal class CrystallineConflictReplayView {
             var point = ToScreen(position);
             float r = MathF.Max(8f, zoom * 1.8f);
             drawList.AddCircle(point, zoom * 5f, 0x80FFE97F, 48, 1.5f);
-            drawList.AddQuadFilled(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFE97F);
-            drawList.AddQuad(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFFFFF, 1.5f);
+            if(!DrawModel(drawList, "crystal", point, CrystalHeading(crystalIndex, position), zoom)) {
+                drawList.AddQuadFilled(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFE97F);
+                drawList.AddQuad(point + new Vector2(0, -r), point + new Vector2(r * 0.7f, 0), point + new Vector2(0, r), point + new Vector2(-r * 0.7f, 0), 0xFFFFFFFF, 1.5f);
+            }
         }
 
-        if(_showArena) DrawArena(drawList, ToScreen, zoom, hovered);
+        List<System.Action> onTop = [];
+        DrawArena(drawList, ToScreen, zoom, hovered, onTop);
         if(_showKits) DrawKits(drawList, ToScreen, zoom, hovered);
+        foreach(var draw in onTop) draw();
 
         float radius = Math.Clamp(zoom * 1.3f, 10f, 18f) * ImGuiHelpers.GlobalScale;
-        float iconHeight = Math.Clamp(radius * 0.8f, 10f * ImGuiHelpers.GlobalScale, 14f * ImGuiHelpers.GlobalScale);
+        float iconHeight = Math.Clamp(radius * 1.152f, 14.4f * ImGuiHelpers.GlobalScale, 20.4f * ImGuiHelpers.GlobalScale);
         Track? clicked = null;
         float clickedDistance = radius + 6f;
-        //draw the selected player on top
-        foreach(var track in _tracks.OrderBy(x => x == _selected)) {
+        //draw the selected player on top, and those who left below the rest
+        foreach(var track in _tracks.OrderBy(x => x == _selected).ThenByDescending(HasLeft)) {
             if(StateOf(track) is not { } state) continue;
             var point = ToScreen(state.Position);
             var sample = state.Sample;
-            bool dead = sample.Hp == 0;
+            bool gone = HasLeft(track);
+            bool dead = gone || sample.Hp == 0;
             float distance = Vector2.Distance(point, io.MousePos);
             if(distance < clickedDistance) {
                 clicked = track;
@@ -528,14 +643,18 @@ internal class CrystallineConflictReplayView {
             drawList.AddCircle(point, radius, marked ? highlight : 0xFF000000, 24, marked ? 2.5f : 1.5f);
             if(track == _selected) drawList.AddCircle(point, radius + 4f, highlight, 24, 1.5f);
 
-            if(!dead && track.MaxHp > 0) {
+            if(gone) {
+                float fontSize = NameFontSize * ImGuiHelpers.GlobalScale;
+                var textSize = ImGui.CalcTextSize("Left") * (fontSize / ImGui.GetFontSize());
+                Vector2 textPosition = point - textSize / 2f;
+                foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, textPosition + offset, 0xFF000000, "Left");
+                drawList.AddText(ImGui.GetFont(), fontSize, textPosition, 0xFFFFFFFF, "Left");
+            } else if(!dead && track.MaxHp > 0) {
                 //HP and shield, MP, limit gauge
                 var gauge = LimitGaugeOf(track);
                 float gaugeHeight = gauge != null ? 3f : 0;
                 float width = radius * 2.6f;
-                //always leaves room for the icons, so it doesn't move when they come and go. they may cover the circle's edge
-                float iconBottom = -radius * 0.7f;
-                Vector2 barMin = point + new Vector2(-width / 2f, iconBottom - iconHeight - 7f - gaugeHeight);
+                Vector2 barMin = point + new Vector2(-width / 2f, -radius - 9f - gaugeHeight);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 8f + gaugeHeight), 0xD0000000);
                 if(gauge is { } filled) {
                     drawList.AddRectFilled(barMin + new Vector2(0, 8f), barMin + new Vector2(width * filled, 10f), LimitGaugeColor(filled));
@@ -546,7 +665,9 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
-                DrawIconRow(drawList, new(barMin.X - 1f, point.Y + iconBottom), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
+                //above the bar, from its left edge
+                float signs = _showSigns ? DrawSigns(drawList, track, barMin - new Vector2(1f, 2f), iconHeight) : 0;
+                DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track));
             } else if(dead && LimitGaugeOf(track) is { } kept) {
                 //limit gauge is kept on death
                 float width = radius * 2.6f;
@@ -555,7 +676,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(barMin, barMin + new Vector2(width * kept, 2f), LimitGaugeColor(kept));
             }
             if(_showNames || marked) {
-                string name = dead ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
+                string name = dead && !gone ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
                 float fontSize = NameFontSize * ImGuiHelpers.GlobalScale;
                 var textSize = ImGui.CalcTextSize(name) * (fontSize / ImGui.GetFontSize());
                 Vector2 textPosition = point + new Vector2(-textSize.X / 2f, radius + 2f);
@@ -570,6 +691,45 @@ internal class CrystallineConflictReplayView {
         DrawGauge(drawList, origin, size);
         if(_showArena) DrawArenaTimer(drawList, origin, size, hovered);
         drawList.PopClipRect();
+    }
+
+    //false in Simple 2D or if the picture isn't loaded. heading 0 is south, pi/2 is east
+    private bool DrawModel(ImDrawListPtr drawList, string name, Vector2 point, float heading, float zoom) {
+        if(_plugin.Configuration.SimpleReplayMapCC) return false;
+        var path = Path.Combine(_plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "models", $"{name}.png");
+        if(_plugin.TextureProvider.GetFromFile(path).GetWrapOrDefault() is not { } image) return false;
+        var (width, longest) = Models[name];
+        var (least, pixels) = name switch {
+            "crystal" => (CrystalScale, CrystalPixels),
+            "bomborb" or "swiftorb" or "gold" => (1f, PickupPixels),
+            "feather" => (1f, FeatherPixels),
+            //never bigger than their picture
+            "seraph" or "bishop" => (1f, 0f),
+            _ => (1f, ModelPixels),
+        };
+        float half = width / 2f * MathF.Max(least * zoom, pixels * ImGuiHelpers.GlobalScale / longest);
+        Vector2 down = new Vector2(MathF.Sin(heading), MathF.Cos(heading)) * half;
+        Vector2 right = new(down.Y, -down.X);
+        drawList.AddImageQuad(image.Handle, point - right - down, point + right - down, point + right + down, point - right + down);
+        return true;
+    }
+
+    //neither the crystal's nor the robots' heading is recorded, so this is the way they last moved
+    private static float? Heading(Vector2 from, Vector2 to) => Vector2.Distance(from, to) > 0.3f ? MathF.Atan2(to.X - from.X, to.Y - from.Y) : null;
+
+    private float CrystalHeading(int index, Vector2 position) {
+        for(int i = index; i >= 0; i--) {
+            if(Heading(new(_crystal[i].X, _crystal[i].Z), position) is { } heading) return heading;
+        }
+        return 0;
+    }
+
+    private float MarkerHeading(ReplayMarker marker) {
+        var position = MarkerPosition(marker);
+        for(int i = (marker.Path?.Count ?? 0) - 3; i >= 0; i -= 3) {
+            if(marker.Path![i] <= _time && Heading(new(marker.Path[i + 1], marker.Path[i + 2]), position) is { } heading) return heading;
+        }
+        return 0;
     }
 
     private Vector2 MarkerPosition(ReplayMarker marker) => MarkerPositionAt(marker, _time);
@@ -594,7 +754,8 @@ internal class CrystallineConflictReplayView {
         return Vector2.Lerp(a, b, Math.Clamp((_time - path[last]) / MathF.Max(0.01f, span), 0, 1));
     }
 
-    private void DrawArena(ImDrawListPtr drawList, Func<Vector2, Vector2> toScreen, float zoom, bool canvasHovered) {
+    //onTop is for what goes over the kits
+    private void DrawArena(ImDrawListPtr drawList, Func<Vector2, Vector2> toScreen, float zoom, bool canvasHovered, List<System.Action> onTop) {
         float scale = ImGuiHelpers.GlobalScale;
         float small = Math.Clamp(zoom * 0.8f, 5f, 9f) * scale;
         float big = Math.Clamp(zoom * 1.2f, 8f, 13f) * scale;
@@ -612,19 +773,50 @@ internal class CrystallineConflictReplayView {
             if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
         }
 
+        //dot if there's no picture, otherwise only the text
+        void Thing(ReplayMarkerKind kind, Vector2 point, float r, uint fill, string? text, string tip, float heading = 0) {
+            if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
+                Dot(point, r, fill, text, tip);
+                return;
+            }
+            if(text != null) Label(point, text);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(r, 2f * zoom)) ImGui.SetTooltip(tip);
+        }
+
+        void Creature(ReplayMarkerKind kind, Vector2 point, float heading, string text, string tip) {
+            if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
+                Dot(point, big, 0xFF804080, text, tip);
+            } else if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(big, 3f * zoom)) {
+                ImGui.SetTooltip(tip);
+            }
+        }
+
         //ground circles. largest first so small ones stay visible
+        List<System.Action> edges = [];
         foreach(var marker in _circles) {
+            if(!(PersistentAreaEffectData.IsLimitBreak(marker.Id) ? _showLimitBreaks : _showAbilities)) continue;
             if(_time < marker.Start || _time >= marker.End) continue;
             var circle = PersistentAreaEffectData.Circles[marker.Id];
             bool friendly = marker.Player != null && (_tracks.FirstOrDefault(x => x.Alias.Equals(marker.Player))?.Friendly ?? false);
             uint team = ImGui.GetColorU32(friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam) & 0x00FFFFFF;
             var point = toScreen(new(marker.X, marker.Z));
             float r = zoom * circle.Radius;
-            drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
-            drawList.AddCircle(point, r, team | 0xFF000000, 64, 2.5f);
-            Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
+            string model = PersistentAreaEffectData.Model(marker.Id, friendly);
+            bool fills = PersistentAreaEffectData.FillsCircle(model);
+            if(!fills || !DrawModel(drawList, model, point, 0, zoom)) drawList.AddCircleFilled(point, r, team | 0x48000000, 64);
+            if(!fills) DrawModel(drawList, model, point, 0, zoom);
+            edges.Add(() => {
+                //both teams' Mesotes are blue, so the edge has to tell them apart
+                bool thick = model == "mesotes";
+                if(thick) drawList.AddCircle(point, r, 0xAA000000, 64, 8f);
+                drawList.AddCircle(point, r, team | 0xFF000000, 64, thick ? 5f : 2.5f);
+                Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
+            });
             if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
         }
+        foreach(var draw in edges) draw();
+
+        if(!_showArena) return;
 
         //geysers in the middle of the sandpits. healing circles are separate markers
         foreach(float start in _heatWaves) {
@@ -632,7 +824,8 @@ internal class CrystallineConflictReplayView {
             foreach(var (x, z) in ArenaEventData.Sandpits) {
                 var point = toScreen(new(x, z));
                 float r = MathF.Max(zoom * ArenaEventData.GeyserRadius, small);
-                drawList.AddCircleFilled(point, r, 0x803C45E0, 32);
+                bool drawn = DrawModel(drawList, "geyser", point, 0, zoom);
+                drawList.AddCircleFilled(point, r, drawn ? 0x303C45E0u : 0x803C45E0u, 32);
                 drawList.AddCircle(point, r, 0xFF3C45E0, 32, 1.5f);
                 if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
                     ImGui.SetTooltip("Geyser: hits for 15,000 and knocks back. The blue circles around it heal.");
@@ -647,7 +840,7 @@ internal class CrystallineConflictReplayView {
                 ReplayMarkerKind.Sabotender => ("Sa", "Sabotender: 100,000 Needles, split between everyone in range."),
                 _ => ("Ac", "Acutender: a shield split between everyone in range."),
             };
-            Dot(toScreen(position), big, 0xFF804080, text, tip);
+            Creature(kind, toScreen(position), 0, text, tip);
         }
 
         foreach(var marker in _markers) {
@@ -718,7 +911,7 @@ internal class CrystallineConflictReplayView {
                         drawList.AddRectFilled(point - new Vector2(half, reach), point + new Vector2(half, reach), lineColor);
                     }
                     if(fuse > 0) {
-                        Dot(point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
+                        Thing(marker.Kind, point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
                     }
                     break;
                 case ReplayMarkerKind.TrickFloor: {
@@ -739,25 +932,27 @@ internal class CrystallineConflictReplayView {
                     break;
                 }
                 case ReplayMarkerKind.BombOrb:
-                    Dot(point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
                     break;
                 case ReplayMarkerKind.Feather:
                     float launch = marker.Start + ArenaEventData.FeatherSeconds - _time;
                     //no path in older recordings
                     if(marker.Path == null) break;
-                    if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
-                        Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
-                    }
-                    Dot(point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : "F", "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                    onTop.Add(() => {
+                        Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                        if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
+                            Label(point - new Vector2(0, big + 8f), ShortName(caught.Alias), ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
+                        }
+                    });
                     break;
                 case ReplayMarkerKind.Tornado:
-                    Dot(point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.");
+                    Thing(marker.Kind, point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.", -_time * TornadoSpin);
                     break;
                 case ReplayMarkerKind.SwiftOrb:
-                    Dot(point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s.");
+                    onTop.Add(() => Thing(marker.Kind, point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s."));
                     break;
                 case ReplayMarkerKind.Gold:
-                    Dot(point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");
                     break;
                 default:
                     //hide until they start moving
@@ -766,7 +961,7 @@ internal class CrystallineConflictReplayView {
                         ReplayMarkerKind.Yojimbo => ("Yo", "Clockwork yojimbo: Tsujigiri, about 100,000."),
                         _ => ("On", "Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more."),
                     };
-                    Dot(point, big, 0xFF804080, text, tip);
+                    Creature(marker.Kind, point, MarkerHeading(marker), text, tip);
                     break;
             }
         }
@@ -812,6 +1007,8 @@ internal class CrystallineConflictReplayView {
     }
 
     private const float NameFontSize = 7f;
+    //target marks have empty edges, so they're drawn this much bigger than their place in the row
+    private const float SignScale = 1.25f;
     //first name and last initial, for the map
     private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 
@@ -835,6 +1032,15 @@ internal class CrystallineConflictReplayView {
             foreach(var (from, to) in track.Minis) {
                 if(_time >= from && _time < to) icons.Add((_miniIcon, statusAspect, from + ArenaEventData.MiniSeconds - _time));
             }
+            foreach(var (from, to) in track.Boosts) {
+                if(_time >= from && _time < to) icons.Add((_windIcon, statusAspect, from + ArenaEventData.BlackfeatherSeconds - _time));
+            }
+            foreach(var id in new[] { ReplayStatusData.SwiftSprint, ReplayStatusData.Hardcore }) {
+                if(track.Statuses.FindLast(x => x.Id == id && _time >= x.Start && _time < x.End + (float)ReplayRecorder.Interval) is not { } status || _statusIcons[id] == 0) continue;
+                //there's an icon for each number of stacks
+                uint icon = _statusIcons[id] + (id == ReplayStatusData.Hardcore ? (uint)ReplayStatusData.StacksAt(track.Statuses, id, _time) - 1 : 0);
+                icons.Add((icon, statusAspect, status.Until - _time));
+            }
         }
         foreach(var (from, to) in track.Elixirs) {
             if(_time >= from && _time < to) icons.Add((_kitIcon, 1f, from + ReplayStatusData.ElixirSeconds - _time));
@@ -847,17 +1053,35 @@ internal class CrystallineConflictReplayView {
 
     private void DrawIconRow(ImDrawListPtr drawList, Vector2 bottomLeft, float height, float textSize, List<(uint Icon, float Aspect, float Left)> icons) {
         float x = bottomLeft.X;
-        float fontSize = textSize * ImGuiHelpers.GlobalScale;
         foreach(var (icon, aspect, left) in icons) {
             Vector2 min = new(x, bottomLeft.Y - height), max = new(x + aspect * height, bottomLeft.Y);
             drawList.AddImage(_plugin.WindowManager.GetTextureHandle(icon), min, max);
-            string text = Math.Max(1, (int)MathF.Ceiling(left - 0.05f)).ToString();
-            var bounds = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
-            Vector2 position = new((min.X + max.X - bounds.X) / 2f, max.Y - bounds.Y + 3f * ImGuiHelpers.GlobalScale);
-            foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, position + offset, 0xFF000000, text);
-            drawList.AddText(ImGui.GetFont(), fontSize, position, 0xFFFFFFFF, text);
+            DrawIconSeconds(drawList, min.X, max, textSize, left);
             x = max.X + 1f;
         }
+    }
+
+    //first in the icon row. returns the width
+    private float DrawSigns(ImDrawListPtr drawList, Track track, Vector2 bottomLeft, float height) {
+        var icons = track.Signs.Where(x => _time >= x.Start && _time < x.End + (float)ReplayRecorder.Interval).Select(x => _signIcons[x.Sign]).Where(x => x != 0).ToList();
+        var middle = bottomLeft + new Vector2(height, -height) / 2f;
+        var half = new Vector2(height * SignScale / 2f);
+        foreach(var icon in icons) {
+            drawList.AddImage(_plugin.WindowManager.GetTextureHandle(icon), middle - half, middle + half);
+            middle.X += height;
+        }
+        return icons.Count * height;
+    }
+
+    private static string SecondsText(float left) => Math.Max(1, (int)MathF.Ceiling(left - 0.05f)).ToString();
+
+    private static void DrawIconSeconds(ImDrawListPtr drawList, float iconLeft, Vector2 iconMax, float textSize, float seconds) {
+        float fontSize = textSize * ImGuiHelpers.GlobalScale;
+        string text = SecondsText(seconds);
+        var bounds = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
+        Vector2 position = new((iconLeft + iconMax.X - bounds.X) / 2f, iconMax.Y - bounds.Y + ImGuiHelpers.GlobalScale);
+        foreach(var offset in TextOutline) drawList.AddText(ImGui.GetFont(), fontSize, position + offset, 0xFF000000, text);
+        drawList.AddText(ImGui.GetFont(), fontSize, position, 0xFFFFFFFF, text);
     }
 
     //match gauge, same layout as in game
@@ -984,15 +1208,18 @@ internal class CrystallineConflictReplayView {
         foreach(var track in _tracks) {
             var state = StateOf(track);
             var sample = state?.Sample ?? default;
-            bool dead = state == null || sample.Hp == 0;
+            bool gone = HasLeft(track);
+            bool dead = gone || state == null || sample.Hp == 0;
             var origin = ImGui.GetCursorScreenPos();
             float width = ImGui.GetContentRegionAvail().X;
             if(ImGui.InvisibleButton($"##roster{track.Alias.FullName}", new(width, rowHeight))) {
                 _selected = _selected == track ? null : track;
             }
+            bool hovered = ImGui.IsItemHovered();
             var teamColor = track.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam;
             var background = teamColor;
-            background.W = dead ? 0.12f : 0.3f;
+            if(gone) background = new(0.33f, 0.33f, 0.33f, 0.3f);
+            else background.W = dead ? 0.12f : 0.3f;
             drawList.AddRectFilled(origin, origin + new Vector2(width, rowHeight - 2f), ImGui.GetColorU32(background));
             if(track == _selected) {
                 drawList.AddRect(origin, origin + new Vector2(width, rowHeight - 2f), ImGui.GetColorU32(_plugin.Configuration.Colors.CCLocalPlayer));
@@ -1004,15 +1231,19 @@ internal class CrystallineConflictReplayView {
             float left = origin.X + iconSize + 8f;
             float right = origin.X + width - 4f;
             uint textColor = track.Local ? ImGui.GetColorU32(_plugin.Configuration.Colors.CCLocalPlayer) : (dead ? 0xFF909090 : 0xFFFFFFFF);
-            string hpText = dead ? "KO" : $"{sample.Hp / 1000f:0.0}k";
+            string hpText = gone ? "Left" : dead ? "KO" : $"{sample.Hp / 1000f:0.0}k";
             float hpLeft = right - ImGui.CalcTextSize(hpText).X;
             var icons = dead ? [] : IconsOver(track);
             float iconHeight = 18f * ImGuiHelpers.GlobalScale;
-            float iconsLeft = icons.Count > 0 ? hpLeft - 4f - IconRowWidth(iconHeight, icons) : hpLeft;
+            //the HP's width changes, the icon stays in place
+            float guardRight = right - ImGui.CalcTextSize("00.0k").X - 4f;
+            bool showGuard = track.GuardCooldowns != null && _guardActionIcon != 0;
+            float guardLeft = showGuard ? guardRight - iconHeight : hpLeft;
+            float iconsLeft = icons.Count > 0 ? guardLeft - (showGuard ? 3f : 4f) - IconRowWidth(iconHeight, icons) : guardLeft;
             drawList.PushClipRect(new(left, origin.Y), new(iconsLeft - 2f, origin.Y + rowHeight), true);
             drawList.AddText(new(left, origin.Y + 1f), textColor, track.Alias.Name);
             drawList.PopClipRect();
-            drawList.AddText(new(hpLeft, origin.Y + 1f), dead ? Red : 0xFFFFFFFF, hpText);
+            drawList.AddText(new(hpLeft, origin.Y + 1f), dead && !gone ? Red : 0xFFFFFFFF, hpText);
             if(!dead && track.MaxHp > 0) {
                 float barTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale;
                 float barWidth = right - left;
@@ -1026,12 +1257,34 @@ internal class CrystallineConflictReplayView {
                     drawList.AddRectFilled(new(left, barTop), new(left + barWidth * Math.Clamp(sample.Shield / 100f, 0, 1), barTop + 1.5f), 0xFF7FE9FF);
                 }
                 drawList.AddRectFilled(new(left, barTop + 5f), new(left + barWidth * Math.Clamp(sample.Mp / 10000f, 0, 1), barTop + 7f), 0xFFC5D322);
-            } else if(dead && LimitGaugeOf(track) is { } kept) {
+            } else if(dead && !gone && LimitGaugeOf(track) is { } kept) {
                 float gaugeTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale + 8f;
                 drawList.AddRectFilled(new(left, gaugeTop), new(right, gaugeTop + 2f), 0xB0000000);
                 drawList.AddRectFilled(new(left, gaugeTop), new(left + (right - left) * kept, gaugeTop + 2f), LimitGaugeColor(kept));
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
+            var mouse = ImGui.GetIO().MousePos;
+            if(showGuard) {
+                float cooldown = track.GuardCooldowns!.Find(x => _time >= x.Start && _time < x.End) is { End: > 0 } used ? used.Start + ReplayStatusData.GuardCooldown - _time : 0;
+                bool cooling = !dead && cooldown > 0;
+                Vector2 min = new(guardLeft, origin.Y), max = new(guardRight, origin.Y + iconHeight);
+                drawList.AddImage(_plugin.WindowManager.GetTextureHandle(_guardActionIcon), min, max, Vector2.Zero, Vector2.One, dead || cooling ? 0xFF585858 : 0xFFFFFFFF);
+                if(cooling) DrawIconSeconds(drawList, min.X, max, 12f, cooldown);
+                if(hovered && mouse.X >= min.X && mouse.X < max.X && mouse.Y <= max.Y + 3f) {
+                    string guardState = gone ? "Left the match." : dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
+                    ImGuiHelper.WrappedTooltip($"Guard cooldown: Guard can be used every {ReplayStatusData.GuardCooldown:0}s. A knockout resets it. {guardState}");
+                }
+            }
+            if(hovered && mouse.Y <= origin.Y + iconHeight + 3f) {
+                float x = iconsLeft;
+                foreach(var (statusIcon, aspect, seconds) in icons) {
+                    float next = x + aspect * iconHeight + 1f;
+                    if(mouse.X >= x && mouse.X < next && _iconTips.TryGetValue(statusIcon, out string? tip)) {
+                        ImGuiHelper.WrappedTooltip($"{tip} {SecondsText(seconds)}s left.");
+                    }
+                    x = next;
+                }
+            }
         }
     }
 }

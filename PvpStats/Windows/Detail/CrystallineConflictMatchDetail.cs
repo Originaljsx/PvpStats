@@ -161,6 +161,8 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     private Dictionary<string, Dictionary<uint, FlattenedActionAnalytics>>? _actionSetPlayerAnalytics;
     private Dictionary<string, Dictionary<uint, TargetedActionAnalytics>>? _targetedPlayerActionAnalytics;
     private Dictionary<uint, Dictionary<uint, TargetedActionAnalytics>>? _targetedNameIdActionAnalytics;
+    //Absorbed is the average per use
+    private readonly Dictionary<PlayerAlias, (uint ActionId, AbilityUseData.Uses Uses, double? Absorbed)> _abilityUses = [];
 
     //barriers given and absorbed, per player and summed per team
     private Dictionary<string, ShieldAnalytics>? _shields;
@@ -366,6 +368,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             SetupMidProgressGraph(CrystallineConflictTeamName.Astra);
             SetupMidProgressGraph(CrystallineConflictTeamName.Umbra);
             SetupCrystalPositionGraph();
+            SetupAbilityUses();
 
             //setup battlenpc names
             var killNPCs = _timeline.Kills?.Where(x => x.KillerNameId != null).Select(x => x.KillerNameId ?? 0);
@@ -831,7 +834,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 _triggerScoreboardSort = true;
                 _scoreboardRefit = 2;
             }
-            ImGuiHelper.HelpMarker("Adds shielding, effective HP restored, damage mitigated and healing reduced, with extra options.");
+            ImGuiHelper.HelpMarker("Adds shielding, effective HP restored and damage mitigated, with extra options. Right-click the table header to also show healing reduced.");
         }
 
         if(_mitigation != null || _amplification != null || _hasShieldDamage || _healing != null) {
@@ -919,7 +922,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             ImGui.TableSetupColumn("Damage Mitigated", widthStyle, ImGuiHelpers.GlobalScale * 70f, (uint)ScoreboardColumn.DamageMitigated);
         }
         if(_hasHealingReduced) {
-            ImGui.TableSetupColumn("Healing Reduced", widthStyle, ImGuiHelpers.GlobalScale * 65f, (uint)ScoreboardColumn.HealingReduced);
+            ImGui.TableSetupColumn("Healing Reduced", widthStyle | ImGuiTableColumnFlags.DefaultHide, ImGuiHelpers.GlobalScale * 65f, (uint)ScoreboardColumn.HealingReduced);
         }
         ImGui.TableSetupColumn("Time on Crystal", widthStyle, ImGuiHelpers.GlobalScale * 60f, (uint)ScoreboardColumn.TimeOnCrystal);
         ImGui.TableSetupColumn("Damage Dealt per Kill/Assist", widthStyle | ImGuiTableColumnFlags.DefaultHide, ImGuiHelpers.GlobalScale * 100f, (uint)ScoreboardColumn.DamageDealtPerKA);
@@ -971,7 +974,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
         if(_mitigation != null && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Damage\nMitigated");
-            ImGuiHelper.WrappedTooltip("Damage prevented by the player's damage reductions, such as Guard, Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated per hit from the damage that got through. Hits nullified by Mesotes count as that action's usual damage. Direct hits only, no damage over time.");
+            ImGuiHelper.WrappedTooltip("Damage prevented by the player's damage reductions, such as Guard, Chiten, Phalanx on the party or Horrid Roar on an enemy.\n\nCalculated per hit from the damage that got through. Hits nullified by Mesotes or Hallowed Ground count as that action's usual damage. Direct hits only, no damage over time.");
         }
         if(_hasHealingReduced && ImGui.TableNextColumn()) {
             ImGuiHelper.DrawTableHeader("Healing\nReduced");
@@ -2229,11 +2232,15 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                     ImGui.TextDisabled("No actions by actor.");
                     //return;
                 } else {
+                    //the action table fills the rest of the window, so leave room underneath
+                    var abilityRows = GetAbilityRows(_actionSelectionPlayer);
+                    float abilityHeight = AbilityTableHeight(abilityRows.Count);
                     if(_summarizeActions) {
-                        DrawActionTable(_actionSetPlayerAnalytics[_actionSelectionPlayer], _targetedPlayerActionAnalytics[_actionSelectionPlayer]);
+                        DrawActionTable(_actionSetPlayerAnalytics[_actionSelectionPlayer], _targetedPlayerActionAnalytics[_actionSelectionPlayer], abilityHeight);
                     } else {
-                        DrawActionTable(totalAnalytics, _targetedPlayerActionAnalytics[_actionSelectionPlayer]);
+                        DrawActionTable(totalAnalytics, _targetedPlayerActionAnalytics[_actionSelectionPlayer], abilityHeight);
                     }
+                    DrawAbilityUsesTable(abilityRows);
                 }
             } else if(_actionSelectionNameId != null) {
                 if(!_filteredNameIdAnalytics?.TryGetValue((uint)_actionSelectionNameId, out totalAnalytics) ?? true) {
@@ -2249,7 +2256,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     }
 
     private void DrawActionTable(Dictionary<uint, FlattenedActionAnalytics> totalAnalytics
-        , Dictionary<uint, TargetedActionAnalytics>? targetedAnalytics) {
+        , Dictionary<uint, TargetedActionAnalytics>? targetedAnalytics, float spaceBelow = 0f) {
         //#if DEBUG
         //        long totalDmg = 0;
         //        long totalHeal = 0;
@@ -2267,7 +2274,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         if(Plugin.Configuration.StretchScoreboardColumns ?? false) {
             tableFlags -= ImGuiTableFlags.ScrollX;
         }
-        using(var table = ImRaii.Table("playeCastsTable", 14, tableFlags)) {
+        using(var table = ImRaii.Table("playeCastsTable", 14, tableFlags, new Vector2(0, -spaceBelow))) {
             if(table) {
                 var widthStyle = Plugin.Configuration.StretchScoreboardColumns ?? false ? ImGuiTableColumnFlags.WidthStretch : ImGuiTableColumnFlags.WidthFixed;
                 ImGui.TableSetupColumn("Action", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoHide, ImGuiHelpers.GlobalScale * 100f, 0);
@@ -2416,10 +2423,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         if(!isUnknown && !isMedkit) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.Targets:0}", -11f);
                             bool show(ActionAnalytics x) {
-                                return x.Impacts != 0;
+                                return x.Hits != 0;
                             }
                             string format(ActionAnalytics x) {
-                                return x.Impacts.ToString("0");
+                                return x.Hits.ToString("0");
                             }
                             DrawTargetTableTooltip(targeted, show, format);
                         }
@@ -2428,10 +2435,10 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         if(!isUnknown && !isMedkit) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageTargets:0.0}", -11f);
                             bool show(ActionAnalytics x) {
-                                return x.Impacts != 0;
+                                return x.Hits != 0;
                             }
                             string format(ActionAnalytics x) {
-                                return ((float)x.Impacts / action.Value.Casts).ToString($"0.0");
+                                return ((float)x.Hits / action.Value.Casts).ToString($"0.0");
                             }
                             DrawTargetTableTooltip(targeted, show, format);
                         }
@@ -2582,17 +2589,38 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
     }
 
+    private void DrawPlayerCountTooltip(Dictionary<string, int> counts) {
+        if(!ImGui.IsItemHovered()) return;
+        using var tooltip = ImRaii.Tooltip();
+        using var table = ImRaii.Table("##playerCounts", 2, ImGuiTableFlags.None);
+        if(!table) return;
+        ImGui.TableSetupColumn("player", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("value", ImGuiTableColumnFlags.WidthStretch);
+        foreach(var (player, count) in counts.OrderByDescending(x => x.Value)) {
+            ImGui.TableNextColumn();
+            DrawPlayer((PlayerAlias)player);
+            ImGui.TableNextColumn();
+            ImGuiHelper.DrawNumericCell($"{count}");
+        }
+    }
+
+    private const string PerGuardHelp = "Average damage prevented by each Guard, including unused ones.\n\nCalculated per hit from the damage that got through. Direct hits only, no damage over time.";
+
     private void DrawKeyCastsTable() {
+        bool hasGuard = Match.Teams.SelectMany(x => x.Value.Players).Any(x => AbsorbedPerGuard(x.Alias) != null);
         var keyActions = new[] { (uint)KeyAction.Recuperate, (uint)KeyAction.Guard, (uint)KeyAction.Purify, (uint)KeyAction.Elixir, (uint)KeyAction.Sprint };
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.65f);
         using var child = ImRaii.Child("keyCastsChild", new Vector2(ImGui.GetContentRegionAvail().X * 0.65f, 0), false, ImGuiWindowFlags.NoScrollbar);
-        using(var table = ImRaii.Table("castsTable", keyActions.Length + 2, ImGuiTableFlags.Borders)) {
+        using(var table = ImRaii.Table("castsTable", keyActions.Length + (hasGuard ? 3 : 2), ImGuiTableFlags.Borders)) {
             if(table) {
                 ImGui.TableSetupColumn("player", ImGuiTableColumnFlags.WidthStretch);
                 foreach(var action in keyActions) {
                     ImGui.TableSetupColumn(action.ToString(), ImGuiTableColumnFlags.WidthFixed, 25f * ImGuiHelpers.GlobalScale);
                 }
                 ImGui.TableSetupColumn("medkit", ImGuiTableColumnFlags.WidthFixed, 25f * ImGuiHelpers.GlobalScale);
+                if(hasGuard) {
+                    ImGui.TableSetupColumn("guard", ImGuiTableColumnFlags.WidthFixed, 75f * ImGuiHelpers.GlobalScale);
+                }
 
                 if(ImGui.TableNextColumn()) {
                     ImGui.Text("");
@@ -2613,6 +2641,11 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                     if(ImGui.IsItemHovered()) {
                         ImGuiHelper.WrappedTooltip($"Medicine Kits");
                     }
+                }
+
+                if(hasGuard && ImGui.TableNextColumn()) {
+                    ImGuiHelper.DrawTableHeader("Absorbed\nper Guard", extra: 0f);
+                    ImGuiHelper.WrappedTooltip(PerGuardHelp);
                 }
 
                 foreach(var team in Match.Teams) {
@@ -2648,7 +2681,107 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         } else {
                             ImGui.TableNextColumn();
                         }
+
+                        if(hasGuard && ImGui.TableNextColumn() && AbsorbedPerGuard(player.Alias) is { } perGuard) {
+                            ImGuiHelper.DrawNumericCell($"{perGuard:f0}");
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    private void SetupAbilityUses() {
+        if(_timeline?.KeyActions == null) return;
+        //without the ones used before the gates opened
+        var keyActions = _timeline.KeyActions.Where(x => Match.MatchStartTime == null || x.Timestamp >= Match.MatchStartTime).ToList();
+        foreach(var player in Match.Teams.SelectMany(x => x.Value.Players)) {
+            uint? actionId = player.Job switch {
+                Job.BRD => AbilityUseData.PaeanAction,
+                Job.SMN => AbilityUseData.RadiantAegisAction,
+                _ => null,
+            };
+            if(actionId is not { } id) continue;
+            var uses = AbilityUseData.Count(id, player.Alias, keyActions, _timeline.Replay, Match.MatchEndTime);
+            if(uses.Total == 0) continue;
+            var barrier = id == AbilityUseData.RadiantAegisAction ? _timeline.PlayerShieldAnalytics?.GetValueOrDefault(player.Alias)?.Statuses.GetValueOrDefault(ReplayStatusData.RadiantAegis) : null;
+            _abilityUses[player.Alias] = (id, uses, barrier is { Applications: > 0 } ? barrier.Effective / barrier.Applications : null);
+        }
+    }
+
+    //null without Guards or if the match's version hasn't been validated
+    private double? AbsorbedPerGuard(PlayerAlias player) {
+        //based on fixed values per status, which can change in a patch
+        if(Match.Flags.HasFlag(CCValidationFlag.UnvalidatedGameVersion) || _timeline?.PlayerMitigationAnalytics is not { } mitigation) return null;
+        long guards = GuardCasts(player);
+        if(guards == 0) return null;
+        return (mitigation.TryGetValue(player, out var own) ? MitigationData.GuardShare(own.Statuses) : 0) / guards;
+    }
+
+    private long GuardCasts(PlayerAlias player)
+        => _filteredPlayerAnalytics?.GetValueOrDefault(player)?.GetValueOrDefault((uint)KeyAction.Guard)?.Casts ?? 0;
+
+    private List<(uint ActionId, long Total, Dictionary<string, int>? WastedOn, double? Absorbed)> GetAbilityRows(PlayerAlias player) {
+        List<(uint, long, Dictionary<string, int>?, double?)> rows = [];
+        if(AbsorbedPerGuard(player) is { } perGuard) rows.Add(((uint)KeyAction.Guard, GuardCasts(player), null, perGuard));
+        if(_abilityUses.TryGetValue(player, out var ability)) rows.Add((ability.ActionId, ability.Uses.Total, ability.Uses.WastedOn, ability.Absorbed));
+        return rows;
+    }
+
+    private static float AbilityTableHeight(int rows) {
+        if(rows == 0) return 0f;
+        var style = ImGui.GetStyle();
+        return 3 * ImGui.GetTextLineHeight() + rows * 24f * ImGuiHelpers.GlobalScale + (rows + 1) * 2 * style.CellPadding.Y + 3 * style.ItemSpacing.Y;
+    }
+
+    private void DrawAbilityUsesTable(List<(uint ActionId, long Total, Dictionary<string, int>? WastedOn, double? Absorbed)> rows) {
+        if(rows.Count == 0) return;
+        bool hasWasted = rows.Any(x => x.ActionId != (uint)KeyAction.Guard);
+        bool hasAbsorbed = rows.Any(x => x.Absorbed != null);
+
+        ImGui.Spacing();
+        using(var table = ImRaii.Table("abilityUsesTable", 2 + (hasWasted ? 1 : 0) + (hasAbsorbed ? 1 : 0), ImGuiTableFlags.Borders, new Vector2(ImGui.GetContentRegionAvail().X * 0.45f, 0))) {
+            if(!table) return;
+            ImGui.TableSetupColumn("ability", ImGuiTableColumnFlags.WidthStretch);
+            ImGui.TableSetupColumn("uses", ImGuiTableColumnFlags.WidthFixed, 45f * ImGuiHelpers.GlobalScale);
+            if(hasWasted) ImGui.TableSetupColumn("wasted", ImGuiTableColumnFlags.WidthFixed, 55f * ImGuiHelpers.GlobalScale);
+            if(hasAbsorbed) ImGui.TableSetupColumn("absorbed", ImGuiTableColumnFlags.WidthFixed, 75f * ImGuiHelpers.GlobalScale);
+
+            ImGui.TableNextColumn();
+            ImGuiHelper.DrawTableHeader("Ability", 0, extra: 0f);
+            ImGui.TableNextColumn();
+            ImGuiHelper.DrawTableHeader("Uses", extra: 0f);
+            if(hasWasted) {
+                ImGui.TableNextColumn();
+                ImGuiHelper.DrawTableHeader("Wasted", extra: 0f);
+                ImGuiHelper.WrappedTooltip("The Warden's Paean: didn't remove or block anything.\nRadiant Aegis: the barrier ran out before it was used up.");
+            }
+            if(hasAbsorbed) {
+                ImGui.TableNextColumn();
+                ImGuiHelper.DrawTableHeader("Absorbed\nper Use", extra: 0f);
+                ImGuiHelper.WrappedTooltip($"Guard: {PerGuardHelp}\n\nRadiant Aegis: average damage absorbed by the barrier, without the 25% damage reduction.");
+            }
+
+            foreach(var (actionId, total, wastedOn, absorbed) in rows) {
+                ImGui.TableNextColumn();
+                if(_actionIcons.TryGetValue(actionId, out var icon)) {
+                    ImGui.Image(Plugin.WindowManager.GetTextureHandle(icon), new Vector2(24 * ImGuiHelpers.GlobalScale));
+                    ImGui.SameLine();
+                }
+                ImGui.AlignTextToFramePadding();
+                ImGui.Text(_actionNames.GetValueOrDefault(actionId, ""));
+                ImGui.TableNextColumn();
+                ImGuiHelper.DrawNumericCell($"{total}");
+                if(hasWasted) {
+                    ImGui.TableNextColumn();
+                    if(wastedOn != null) {
+                        ImGuiHelper.DrawNumericCell($"{wastedOn.Values.Sum()}");
+                        if(wastedOn.Count > 0) DrawPlayerCountTooltip(wastedOn);
+                    }
+                }
+                if(hasAbsorbed) {
+                    ImGui.TableNextColumn();
+                    if(absorbed != null) ImGuiHelper.DrawNumericCell($"{absorbed:f0}");
                 }
             }
         }

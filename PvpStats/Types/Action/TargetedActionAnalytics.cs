@@ -1,5 +1,7 @@
 ﻿using PvpStats.Types.Display.Action;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PvpStats.Types.Action;
 internal class TargetedActionAnalytics {
@@ -33,6 +35,25 @@ internal class TargetedActionAnalytics {
                 target[kvp.Key] = kvp.Value;
             }
         }
+    }
+
+    //effects on the caster (combos, lifesteal, reflected damage) add an impact on them for every packet, up to two per cast.
+    //the caster's real hits are what the other targets leave of the total. null for statuses, which don't have these effects
+    public TargetedActionAnalytics WithHits(string? player, uint? nameId, bool countHits = true) {
+        int others = PlayerAnalytics.Where(x => x.Key != player).Sum(x => x.Value.Impacts) + NameIdAnalytics.Where(x => x.Key != nameId).Sum(x => x.Value.Impacts);
+        ActionAnalytics count(ActionAnalytics x, bool isCaster) {
+            int hits = isCaster ? Math.Min(x.Impacts, Math.Max(0, Targets - others)) : x.Impacts;
+            var result = new ActionAnalytics() + x;
+            result.Hits = countHits ? hits : 0;
+            result.Impacts = hits > 0 ? hits : Casts;
+            return result;
+        }
+        return new() {
+            Casts = Casts,
+            Targets = Targets,
+            PlayerAnalytics = PlayerAnalytics.ToDictionary(x => x.Key, x => count(x.Value, x.Key == player)),
+            NameIdAnalytics = NameIdAnalytics.ToDictionary(x => x.Key, x => count(x.Value, x.Key == nameId)),
+        };
     }
 
     public FlattenedActionAnalytics Summarize() {

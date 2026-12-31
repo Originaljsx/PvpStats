@@ -8,6 +8,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Utility.Signatures;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using GameObjectId = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId;
 using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using Lumina.Excel.Sheets;
@@ -1565,12 +1566,14 @@ internal class CrystallineConflictMatchManager : IDisposable {
         } else {
             return;
         }
-        foreach(var status in target.StatusList) {
-            if(!MitigationData.Nullifying.Contains(status.StatusId)) continue;
-            _mitigationShares.Clear();
-            _mitigationShares.Add(new(ResolvePlayerSource(status.SourceId), status.StatusId, typical));
-            CreditMitigation(_mitigationShares);
-            return;
+        foreach(uint statusId in MitigationData.Nullifying) {
+            foreach(var status in target.StatusList) {
+                if(status.StatusId != statusId) continue;
+                _mitigationShares.Clear();
+                _mitigationShares.Add(new(ResolvePlayerSource(status.SourceId), statusId, typical));
+                CreditMitigation(_mitigationShares);
+                return;
+            }
         }
     }
 
@@ -1679,6 +1682,14 @@ internal class CrystallineConflictMatchManager : IDisposable {
         return gauges;
     }
 
+    private static unsafe uint[] ReadSigns() {
+        var controller = MarkingController.Instance();
+        if(controller == null) return [];
+        var marked = new uint[ReplaySignTracker.Count];
+        for(int i = 0; i < marked.Length; i++) marked[i] = controller->Markers[i].ObjectId;
+        return marked;
+    }
+
     private void RecordReplay(DateTime now) {
         var recorder = _replayRecorder;
         if(recorder == null || (_currentMatch?.IsCompleted ?? true)) {
@@ -1713,6 +1724,11 @@ internal class CrystallineConflictMatchManager : IDisposable {
             }
         }
         recorder.EndSample(time);
+        try {
+            recorder.SeeSigns(time, players, ReadSigns());
+        } catch(Exception e) {
+            Plugin.Log2.Error(e, "Error in reading target marks");
+        }
         try {
             recorder.SampleLimitGauges(_plugin.GameGui, time, players, localAlias, ReadLimitGauges(players));
         } catch(Exception e) {

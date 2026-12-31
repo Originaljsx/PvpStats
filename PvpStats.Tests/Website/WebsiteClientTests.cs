@@ -60,9 +60,28 @@ public sealed class WebsiteClientTests : IDisposable {
     }
 
     [Fact]
+    public async Task Uploads_ranks_before_older_matches() {
+        async Task<bool> Upload() {
+            await _client.UploadRanks("secret", [WebsiteMatch.RankBefore(SampleMatch.Create())!], CancellationToken.None);
+            return true;
+        }
+        await Answered(Upload(), 200, """{"stored":1}""");
+        var (method, path, authorization, body) = Assert.Single(_asked);
+        Assert.Equal(("POST", "/api/v1/ranks", "Bearer secret"), (method, path, authorization));
+        Assert.StartsWith("""{"matches":[{"map":"CloudNine",""", body);
+    }
+
+    [Fact]
     public async Task Registers_without_a_token() {
         Assert.Equal("new", await Answered(_client.Register(CancellationToken.None), 200, """{"token":"new"}"""));
         Assert.Equal(("POST", "/api/v1/register", null, "{}"), Assert.Single(_asked));
+    }
+
+    [Fact]
+    public async Task Sends_the_pasted_Lodestone_link() {
+        await Answered((Task<JsonElement>)_client.CheckCharacter("secret", "Aa Alpha", "Jenova", "https://na.finalfantasyxiv.com/lodestone/character/1/", CancellationToken.None), 200, "{}");
+        Assert.Equal(("POST", "/api/v1/characters", "Bearer secret",
+            """{"name":"Aa Alpha","world":"Jenova","link":"https://na.finalfantasyxiv.com/lodestone/character/1/"}"""), Assert.Single(_asked));
     }
 
     [Theory]

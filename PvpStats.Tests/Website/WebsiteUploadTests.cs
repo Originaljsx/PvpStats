@@ -8,6 +8,7 @@ using PvpStats.Types.Match.Timeline;
 using PvpStats.Types.Player;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -92,6 +93,7 @@ public class WebsiteUploadTests {
                 Guards = [new() { Player = me, Start = 20, Cracked = 21, End = 23 }, new() { Player = enemy, Start = 30, End = 34 }],
                 Statuses = [new() { Player = enemy, Id = 1343, Start = 21, End = 22, Until = 23 }, new() { Player = "Not Here Siren", Id = 1343, Start = 1, End = 2, Until = 3 }],
                 Elixirs = [new() { Player = me, Start = 40, End = 44 }],
+                Signs = [new() { Player = enemy, Sign = 0, Start = 5, End = 25.2f }, new() { Player = "Not Here Siren", Sign = 1, Start = 1, End = 2 }],
             },
         };
     }
@@ -134,7 +136,7 @@ public class WebsiteUploadTests {
     public void Sends_the_scoreboard() {
         var match = SampleMatch.Create();
         var sent = Send(match);
-        Assert.Equal(["clientId", "map", "matchType", "dataCenter", "gameVersion", "pluginVersion", "endedAt", "durationS", "winner", "progress", "uploader", "replay", "timeline", "players", "left"],
+        Assert.Equal(["clientId", "map", "matchType", "dataCenter", "gameVersion", "pluginVersion", "endedAt", "durationS", "winner", "progress", "uploader", "replay", "signs", "timeline", "players", "left"],
             sent.EnumerateObject().Select(x => x.Name));
         Assert.Equal(match.Id.ToString(), sent.GetProperty("clientId").GetString());
         Same("\"CloudNine\"", sent.GetProperty("map"));
@@ -143,7 +145,7 @@ public class WebsiteUploadTests {
         Same("240", sent.GetProperty("durationS"));
         Same("\"Astra\"", sent.GetProperty("winner"));
         Same("""{"Astra":100,"Umbra":43.7}""", sent.GetProperty("progress"));
-        Assert.Equal("""{"name":"Test Alfa","world":"Siren","rankAfter":{"tier":6,"riser":null,"stars":null,"credit":1234}}""", sent.GetProperty("uploader").GetRawText());
+        Assert.Equal("""{"name":"Test Alfa","world":"Siren","rankAfter":{"tier":6,"riser":null,"stars":null,"credit":1234},"rankBefore":{"tier":5,"riser":1,"stars":2,"credit":0}}""", sent.GetProperty("uploader").GetRawText());
         Assert.Equal(10, sent.GetProperty("players").GetArrayLength());
         Assert.Equal("""{"name":"Test Bravo","world":"Siren","team":"Astra","job":"WHM","tier":5,"riser":2,"kills":1,"deaths":1,"assists":5,"damageDealt":500001,"damageTaken":400001,"hpRestored":300001,"crystalS":11,"advanced":null}""",
             sent.GetProperty("players")[1].GetRawText());
@@ -151,10 +153,34 @@ public class WebsiteUploadTests {
     }
 
     [Fact]
+    public void Sends_the_rank_before_an_uploaded_match() {
+        var match = SampleMatch.Create();
+        Assert.Equal("""{"map":"CloudNine","endedAt":"2026-12-01T12:04:00.000Z","durationS":240,"damageDealt":500000,"damageTaken":400000,"hpRestored":300000,"rankBefore":{"tier":5,"riser":1,"stars":2,"credit":0}}""",
+            JsonSerializer.Serialize(WebsiteMatch.RankBefore(match)));
+        match.PostMatch!.RankBefore = null;
+        Assert.Null(WebsiteMatch.RankBefore(match));
+        Assert.Equal(JsonValueKind.Null, Send(match).GetProperty("uploader").GetProperty("rankBefore").ValueKind);
+    }
+
+    [Fact]
     public void Sends_the_end_in_UTC_whatever_the_PC_is_set_to() {
         var match = SampleMatch.Create();
         match.MatchEndTime = SampleMatch.End.ToLocalTime();
         Same("\"2026-12-01T12:04:00.000Z\"", Send(match).GetProperty("endedAt"));
+    }
+
+    [Theory]
+    [InlineData("fi-FI")] //12.04.00
+    [InlineData("da-DK")]
+    [InlineData("th-TH")] //year 2569
+    public void Sends_the_same_date_from_any_Windows_region(string region) {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(region);
+        try {
+            Same("\"2026-12-01T12:04:00.000Z\"", Send(SampleMatch.Create()).GetProperty("endedAt"));
+        } finally {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     [Fact]
@@ -253,6 +279,14 @@ public class WebsiteUploadTests {
         Same("[[5,1343,210,220,230]]", replay.GetProperty("statuses"));
         Same("[[0,400,440]]", replay.GetProperty("elixirs"));
         Same("[[1100,5]]", replay.GetProperty("caught"));
+    }
+
+    [Fact]
+    public void Sends_target_marks_from_when_the_gates_open() {
+        Same("[[5,0,-50,152]]", Send(SampleMatch.Create(), Timeline()).GetProperty("signs"));
+        var older = Timeline();
+        older.Replay!.Signs = null;
+        Same("null", Send(SampleMatch.Create(), older).GetProperty("signs"));
     }
 
     [Fact]

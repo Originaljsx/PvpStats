@@ -125,6 +125,14 @@ internal static class WebsiteDetails {
         return packed.ToArray();
     }
 
+    //player, sign, start, end, in 0.1s since the gates opened. null if not recorded
+    //the website adds the other team's from their upload, which has its own clock
+    public static int[][]? Signs(CrystallineConflictMatch match, CrystallineConflictMatchTimeline? timeline, IReadOnlyList<PlayerAlias> players) {
+        if(timeline?.Replay is not { Signs: { } signs } replay || match.MatchStartTime is not { } gates || match.Flags.HasFlag(CCValidationFlag.InvalidDirector)) return null;
+        float start = (float)(gates - replay.Start).TotalSeconds;
+        return [.. signs.Select(x => new[] { players.ToList().FindIndex(y => y.Equals(x.Player)), x.Sign, Tenths(x.Start - start), Tenths(x.End - start) }).Where(x => x[0] >= 0)];
+    }
+
     private static List<ReplayCodec.PlayerSample> Thin(List<ReplayCodec.PlayerSample> samples) {
         List<ReplayCodec.PlayerSample> kept = [];
         for(int i = 0; i < samples.Count; i++) {

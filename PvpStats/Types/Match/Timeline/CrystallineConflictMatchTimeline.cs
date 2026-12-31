@@ -192,7 +192,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
                             existingSet = new();
                             resultAnalytics.Add(setId, existingSet);
                         }
-                        existingSet += actionAnalytics.Value;
+                        existingSet += actionAnalytics.Value.WithHits(offset == 0 ? player.Key : null, null, actionParams.IncludeTargets);
                         if(!actionParams.IncludeCasts) {
                             existingSet.Casts -= actionAnalytics.Value.Casts;
                         }
@@ -202,7 +202,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
                         resultAnalytics[setId] = existingSet;
                     }
                     //add original
-                    resultAnalytics[actionAnalytics.Key + offset] = actionAnalytics.Value;
+                    resultAnalytics[actionAnalytics.Key + offset] = actionAnalytics.Value.WithHits(offset == 0 ? player.Key : null, null);
                 }
             }
         };
@@ -239,7 +239,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
                             existingSet = new();
                             resultAnalytics.Add(setId, existingSet);
                         }
-                        existingSet += actionAnalytics.Value;
+                        existingSet += actionAnalytics.Value.WithHits(null, offset == 0 ? nameId.Key : null, actionParams.IncludeTargets);
                         if(!actionParams.IncludeCasts) {
                             existingSet.Casts -= actionAnalytics.Value.Casts;
                         }
@@ -249,7 +249,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
                         resultAnalytics[setId] = existingSet;
                     }
                     //add original
-                    resultAnalytics[actionAnalytics.Key + offset] = actionAnalytics.Value;
+                    resultAnalytics[actionAnalytics.Key + offset] = actionAnalytics.Value.WithHits(null, offset == 0 ? nameId.Key : null);
                 }
             }
         };

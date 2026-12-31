@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: shows who took each pile of gold on the Clockwork Castletown.\n* Replay: icon for the paladin's Guardian on the ally it was used on.\n* Both need a match recorded with this version.",
+  "Changelog": "* Replay: shows target marks, like Attack 1, on matches recorded from now on. Your team's only, since the game doesn't show you the enemy's.",
   "Tags": [
     "pvp",
     "statistics"

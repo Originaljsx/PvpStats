@@ -30,8 +30,10 @@ internal sealed class WebsiteService : IDisposable {
     //shown in the settings
     internal string Status { get; private set; } = "";
     internal int Unsent { get; private set; }
-    //characters with ranked matches. Page is null until verified
+    //the logged in character and any with ranked matches. Page is null until verified
     internal IReadOnlyList<(PlayerAlias Alias, string? Page)> Characters { get; private set; } = [];
+    //the last checked character, if the Lodestone search didn't have it
+    internal PlayerAlias? NotFound { get; private set; }
     //goes in the character's Lodestone profile. null until the website sends it
     internal string? Link { get; private set; }
 
@@ -110,12 +112,20 @@ internal sealed class WebsiteService : IDisposable {
     internal void Refresh() => Run(Load);
 
     //also sends the character's older matches once verified
-    internal void Check(PlayerAlias alias) => Run(async client => {
+    internal void Check(PlayerAlias alias, string? link = null) => Run(async client => {
         Status = $"Checking {alias.Name}...";
-        await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, _cancel.Token);
+        try {
+            await client.CheckCharacter(await Token(client), alias.Name, alias.HomeWorld, link, _cancel.Token);
+            NotFound = null;
+        } catch(WebsiteException e) when(e.Status == HttpStatusCode.NotFound) {
+            NotFound = alias;
+            throw;
+        }
         if(_plugin.Configuration.ShareMatchesCC == true) {
             _plugin.Configuration.ShareMatchesFrom = DateTime.MinValue;
             Save();
+            //matches sent before the character was verified aren't on the website
+            await Mark(x => x.IsShared && alias.Equals(x.LocalPlayer), false);
         }
         await Send(client);
         Status = $"{alias.Name} is verified. You can remove the link from your profile.";
@@ -180,7 +190,8 @@ internal sealed class WebsiteService : IDisposable {
         }
         if(waiting.Count > 0) {
             var token = await Token(client);
-            int sent = 0;
+            int sent = 0, refused = 0;
+            string? reason = null;
             foreach(var batch in waiting.Chunk(WebsiteClient.BatchSize)) {
                 //sharing was turned off in the meantime
                 if(_plugin.Configuration.ShareMatchesCC != true) break;
@@ -198,6 +209,8 @@ internal sealed class WebsiteService : IDisposable {
                 }
                 foreach(var result in results.Where(x => x.Status == "rejected" && x.ClientId != null)) {
                     _refused.Add(result.ClientId!);
+                    refused++;
+                    reason ??= result.Reason;
                     _plugin.Log.Warning($"Website: refused match {result.ClientId}: {result.Reason}");
                 }
                 var accepted = results.Where(x => x.Status is "created" or "duplicate").Select(x => x.ClientId).ToHashSet();
@@ -205,14 +218,35 @@ internal sealed class WebsiteService : IDisposable {
                 sent += accepted.Count;
             }
             Status = $"Uploaded {sent} {(sent == 1 ? "match" : "matches")}.";
+            if(refused > 0) Status += $" The website refused {refused} ({reason}).";
         }
+        await SendRanksBefore(client);
         await Load(client);
+    }
+
+    //once per install, for matches uploaded by older versions. if it fails, it's tried again after the next match
+    private async Task SendRanksBefore(WebsiteClient client) {
+        if(_plugin.Configuration.RanksBeforeSent || _plugin.Configuration.WebsiteToken is not { } token) return;
+        var matches = (await Matches()).Where(x => x.IsShared).Select(WebsiteMatch.RankBefore).OfType<object>().ToList();
+        try {
+            foreach(var batch in matches.Chunk(WebsiteClient.RankBatchSize)) {
+                if(_plugin.Configuration.ShareMatchesCC != true) return;
+                await client.UploadRanks(token, batch, _cancel.Token);
+            }
+        } catch(WebsiteException e) when(e.Status != HttpStatusCode.Unauthorized) {
+            _plugin.Log.Warning($"Website: couldn't send the ranks before older matches: {e.Message}");
+            return;
+        }
+        _plugin.Configuration.RanksBeforeSent = true;
+        Save();
     }
 
     private async Task Load(WebsiteClient client) {
         var matches = await Matches();
         var played = matches.GroupBy(x => x.LocalPlayer!.FullName, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(x => x.Count()).Select(x => x.First().LocalPlayer!).ToList();
+        //no matches here yet after a name change or on a new computer
+        if(_plugin.GameState.CurrentPlayer is { } current && !played.Any(x => x.Equals(current))) played.Insert(0, current);
         Characters = played.Select(x => (x, (string?)null)).ToList();
         //never opted in, so there's nothing to tell the website
         if(_plugin.Configuration.ShareMatchesCC != true && _plugin.Configuration.WebsiteToken == null) return;

@@ -9,7 +9,7 @@ namespace PvpStats.Helpers;
 public class ReplayStatusTracker {
     //a status lasting this much longer than before was applied again
     private const float RefreshSeconds = 0.5f;
-    private static readonly HashSet<uint> Shown = [.. ReplayStatusData.Statuses.Select(x => x.Id)];
+    private static readonly HashSet<uint> Recorded = [.. ReplayStatusData.Statuses.Select(x => x.Id), ReplayStatusData.SwiftSprint, ReplayStatusData.Hardcore, ReplayStatusData.RadiantAegis];
 
     private readonly List<ReplayStatus> _statuses = [];
     private readonly Dictionary<(string Player, uint Id), ReplayStatus> _active = [];
@@ -18,7 +18,7 @@ public class ReplayStatusTracker {
     public void See(string alias, float time, IEnumerable<(uint Id, float Remaining)> statuses) {
         HashSet<uint> seen = [];
         foreach(var (id, remaining) in statuses) {
-            if(!Shown.Contains(id)) continue;
+            if(!Recorded.Contains(id)) continue;
             seen.Add(id);
             float until = time + Math.Abs(remaining);
             if(!_active.TryGetValue((alias, id), out var status) || until > status.Until + RefreshSeconds) {

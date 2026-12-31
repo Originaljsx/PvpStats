@@ -31,6 +31,7 @@ internal static class SampleMatch {
             PostMatch = new() {
                 MatchWinner = CrystallineConflictTeamName.Astra,
                 MatchDuration = TimeSpan.FromSeconds(239.6),
+                RankBefore = new() { Tier = ArenaTier.Diamond, Riser = 1, Stars = 2, Credit = 0 },
                 RankAfter = new() { Tier = ArenaTier.Crystal, Credit = 1_234 },
             },
         };
