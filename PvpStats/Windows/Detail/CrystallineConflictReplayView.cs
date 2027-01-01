@@ -769,7 +769,7 @@ internal class CrystallineConflictReplayView {
                 if(sample.Shield > 0) {
                     drawList.AddRectFilled(barMin, barMin + new Vector2(width * Math.Clamp(sample.Shield / 100f, 0, 1), 2f), 0xFF7FE9FF);
                 }
-                drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
+                drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), MpColor(sample.Mp));
                 //above the bar, from its left edge
                 float signs = _showSigns ? DrawSigns(drawList, track, barMin - new Vector2(1f, 2f), iconHeight) : 0;
                 DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track, ReplayStatusData.Amplification));
@@ -1169,6 +1169,8 @@ internal class CrystallineConflictReplayView {
         }
     }
 
+    //what Recuperate and Purify cost
+    internal const uint RecuperateMp = 2000;
     private const float NameFontSize = 7f;
     //the game gives this one to follow-up hits, which nobody presses
     private const uint NoIcon = 405;
@@ -1371,6 +1373,9 @@ internal class CrystallineConflictReplayView {
         }
     }
 
+    //gray if it's too low for Recuperate
+    private static uint MpColor(uint mp) => mp < RecuperateMp ? 0xFFB5AEA9 : 0xFFC5D322;
+
     private const float RosterRowHeight = 34f;
 
     private void DrawRoster(Vector2 size) {
@@ -1434,7 +1439,7 @@ internal class CrystallineConflictReplayView {
                 if(sample.Shield > 0) {
                     drawList.AddRectFilled(new(left, barTop), new(left + barWidth * Math.Clamp(sample.Shield / 100f, 0, 1), barTop + 1.5f), 0xFF7FE9FF);
                 }
-                drawList.AddRectFilled(new(left, barTop + 5f), new(left + barWidth * Math.Clamp(sample.Mp / 10000f, 0, 1), barTop + 7f), 0xFFC5D322);
+                drawList.AddRectFilled(new(left, barTop + 5f), new(left + barWidth * Math.Clamp(sample.Mp / 10000f, 0, 1), barTop + 7f), MpColor(sample.Mp));
             } else if(dead && !gone && LimitGaugeOf(track) is { } kept) {
                 float gaugeTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale + 8f;
                 drawList.AddRectFilled(new(left, gaugeTop), new(right, gaugeTop + 2f), 0xB0000000);

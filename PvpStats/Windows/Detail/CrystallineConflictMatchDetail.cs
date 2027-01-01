@@ -1759,7 +1759,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
         var mp = (uint)mEvent.VictimLastAliveMP;
         ImGui.SameLine();
-        ImGui.TextColored(mp >= 2500 ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudGrey3, $"   {mp} MP");
+        ImGui.TextColored(mp >= CrystallineConflictReplayView.RecuperateMp ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudGrey3, $"   {mp} MP");
         if(ImGui.IsItemHovered()) {
             ImGuiHelper.WrappedTooltip($"MP when knocked out: {mp} / 10000.");
         }
