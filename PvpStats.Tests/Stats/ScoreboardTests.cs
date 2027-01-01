@@ -139,6 +139,37 @@ public class ActionAnalyticsTests {
         Assert.Equal(1_000, timeline.SummarizePlayerAnalytics(SampleMatch.Create())![player][SkyShatter].Damage);
     }
 
+    //an enemy of Umbra's GNB hit them for 1,000 and got 300 back
+    private static (CrystallineConflictMatch Match, CrystallineConflictMatchTimeline Timeline) Reflected(params Job[] umbra) {
+        var match = SampleMatch.Create();
+        for(int i = 0; i < 5; i++) match.Players.First(x => x.Alias.FullName == SampleMatch.Name(5 + i)).Job = umbra.ElementAtOrDefault(i) is var job && i < umbra.Length ? job : Job.WHM;
+        var use = Used(SampleMatch.Name(5), 1_000) + Used(SampleMatch.Name(0), 300);
+        return (match, new() { PlayerTargetedActionAnalytics = new() { [SampleMatch.Name(0)] = new() { [SkyShatter] = use } } });
+    }
+
+    [Fact]
+    public void Reflected_damage_of_older_matches_goes_to_the_only_enemy_who_could_reflect_it() {
+        const uint nebula = PvpStats.Helpers.ReflectData.Nebula;
+        var (match, timeline) = Reflected(Job.GNB);
+        string player = SampleMatch.Name(0), enemy = SampleMatch.Name(5);
+        long scoreboard = match.GetPlayerScoreboards()![(PlayerAlias)enemy].DamageDealt;
+        var summary = timeline.SummarizePlayerAnalytics(match)![enemy];
+        Assert.Equal(300, summary[nebula + CrystallineConflictMatchTimeline.StatusIdOffset].Damage);
+        Assert.Equal(scoreboard - 300, summary[CrystallineConflictMatchTimeline.UnknownId].Damage);
+        Assert.Equal(300, timeline.CreatePlayerTargetedActionSets(match)![enemy][nebula + CrystallineConflictMatchTimeline.StatusIdOffset].PlayerAnalytics[player].Damage);
+        //what's saved stays the same
+        Assert.Null(timeline.PlayerTargetedStatusAnalytics);
+    }
+
+    [Fact]
+    public void Reflected_damage_isnt_guessed_or_counted_twice() {
+        var (match, timeline) = Reflected(Job.GNB, Job.SAM);
+        Assert.Empty(timeline.StatusAnalyticsWithReflects(match));
+        (match, timeline) = Reflected(Job.GNB);
+        timeline.PlayerTargetedStatusAnalytics = new() { [SampleMatch.Name(5)] = new() { [PvpStats.Helpers.ReflectData.Nebula] = Used(SampleMatch.Name(0), 300) } };
+        Assert.Equal(300, timeline.StatusAnalyticsWithReflects(match)[SampleMatch.Name(5)][PvpStats.Helpers.ReflectData.Nebula].Summarize().Damage);
+    }
+
     [Fact]
     public void A_set_adds_its_parts_and_counts_the_cast_once() {
         string player = SampleMatch.Name(0), enemy = SampleMatch.Name(5);

@@ -1,4 +1,5 @@
 ﻿using LiteDB;
+using PvpStats.Helpers;
 using PvpStats.Types.Action;
 using PvpStats.Types.Display.Action;
 using PvpStats.Types.Event;
@@ -63,6 +64,25 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
             || teams.Any(x => x is { Count: > 1 } && x.MaxBy(y => y.Timestamp)!.Points == 0 && x.Any(y => y.Points > 0));
     }
 
+    //with reflected damage from older matches, which only saved it as the attacker hitting themselves
+    //left out where two enemies could have reflected it. ccstats-web does the same
+    public Dictionary<string, Dictionary<uint, TargetedActionAnalytics>> StatusAnalyticsWithReflects(CrystallineConflictMatch match) {
+        var all = (PlayerTargetedStatusAnalytics ?? []).ToDictionary(x => x.Key, x => new Dictionary<uint, TargetedActionAnalytics>(x.Value));
+        foreach(var attacker in PlayerTargetedActionAnalytics ?? []) {
+            long damage = attacker.Value.Sum(x => x.Value.PlayerAnalytics.GetValueOrDefault(attacker.Key)?.Damage ?? 0)
+                - all.Values.SelectMany(x => x).Where(x => ReflectData.Statuses.Values.Contains(x.Key)).Sum(x => x.Value.PlayerAnalytics.GetValueOrDefault(attacker.Key)?.Damage ?? 0);
+            var team = match.Players.FirstOrDefault(x => x.Alias.FullName == attacker.Key)?.Team;
+            if(damage <= 0 || team == null) continue;
+            var foes = match.Players.Where(x => x.Team != null && x.Team != team && x.Job is { } job && ReflectData.Statuses.ContainsKey(job)).ToList();
+            if(foes.Count != 1) continue;
+            uint status = ReflectData.Statuses[foes[0].Job!.Value];
+            all.TryAdd(foes[0].Alias.FullName, []);
+            var statuses = all[foes[0].Alias.FullName];
+            statuses[status] = statuses.GetValueOrDefault(status, new()) + new TargetedActionAnalytics() { PlayerAnalytics = { [attacker.Key] = new() { Damage = damage } } };
+        }
+        return all;
+    }
+
     public Dictionary<string, Dictionary<uint, FlattenedActionAnalytics>>? SummarizePlayerAnalytics(CrystallineConflictMatch match) {
         var scoreboard = match.GetPlayerScoreboards();
         Dictionary<string, Dictionary<uint, FlattenedActionAnalytics>>? total = new();
@@ -94,7 +114,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
         }
 
         //add statuses
-        foreach(var x in PlayerTargetedStatusAnalytics ?? []) {
+        foreach(var x in StatusAnalyticsWithReflects(match)) {
             Dictionary<uint, FlattenedActionAnalytics>? actionAnalytics;
             if(!total.TryGetValue(x.Key, out actionAnalytics)) {
                 actionAnalytics = new();
@@ -172,7 +192,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
         return results;
     }
 
-    public Dictionary<string, Dictionary<uint, TargetedActionAnalytics>>? CreatePlayerTargetedActionSets() {
+    public Dictionary<string, Dictionary<uint, TargetedActionAnalytics>>? CreatePlayerTargetedActionSets(CrystallineConflictMatch? match = null) {
         Dictionary<string, Dictionary<uint, TargetedActionAnalytics>> results = [];
         Dictionary<uint, uint> actionIdLookup = [];
 
@@ -216,7 +236,7 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
             }
         };
         processTargetedAnalytics(PlayerTargetedActionAnalytics ?? [], 0);
-        processTargetedAnalytics(PlayerTargetedStatusAnalytics ?? [], StatusIdOffset);
+        processTargetedAnalytics(match != null ? StatusAnalyticsWithReflects(match) : PlayerTargetedStatusAnalytics ?? [], StatusIdOffset);
         return results;
     }
 

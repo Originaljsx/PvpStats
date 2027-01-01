@@ -571,6 +571,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
                         case ActionEffectType.ParriedDamage:
                             if(isReflected) {
                                 reflectedActionAnalytics!.Damage += amount;
+                                AddReflected(target, targetAlias, actorAlias, actorNameId, amount);
                             } else {
                                 actionAnalytics.Damage += amount;
                                 targetDamage += amount;
@@ -1430,6 +1431,21 @@ internal class CrystallineConflictMatchManager : IDisposable {
             analytics.Amplified += share.Amount;
             analytics.Statuses[share.StatusId] = analytics.Statuses.GetValueOrDefault(share.StatusId) + share.Amount;
         }
+    }
+
+    //reflected damage counts as damage dealt by the player who reflected it
+    private void AddReflected(IGameObject target, PlayerAlias? by, PlayerAlias? attacker, uint? attackerNameId, uint amount) {
+        if(_currentMatchTimeline?.PlayerTargetedStatusAnalytics is not { } all || _scoreboardPayloadReceived || by == null) return;
+        if(target is not IPlayerCharacter player || ReflectData.StatusOf(player.ClassJob.RowId) is not { } status) return;
+        TargetedActionAnalytics analytics = new() { Casts = 1, Targets = 1 };
+        ActionAnalytics hit = new() { Impacts = 1, Damage = amount };
+        if(attacker != null) {
+            analytics.PlayerAnalytics[attacker] = hit;
+        } else if(attackerNameId is { } nameId) {
+            analytics.NameIdAnalytics[nameId] = hit;
+        }
+        all.TryAdd(by, []);
+        all[by][status] = all[by].GetValueOrDefault(status, new()) + analytics;
     }
 
     private static bool HasStatus(IGameObject? obj, uint statusId) {

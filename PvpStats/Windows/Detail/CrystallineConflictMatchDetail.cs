@@ -416,7 +416,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             //should put this method somewhere else
             _actionSetPlayerAnalytics = CrystallineConflictMatchTimeline.CreateActionSets(_filteredPlayerAnalytics ?? []);
             //action set targeted action analytics
-            _targetedPlayerActionAnalytics = _timeline.CreatePlayerTargetedActionSets();
+            _targetedPlayerActionAnalytics = _timeline.CreatePlayerTargetedActionSets(Match);
             _targetedNameIdActionAnalytics = _timeline.CreateNameIdTargetedActionSets();
             //foreach(var player in _players) {
             //    if(_timeline.PlayerTargetedActionAnalytics?.TryGetValue(player.Alias, out var targetedActionAnalytics) ?? false) {
@@ -469,7 +469,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                     //suppress
                 }
             }
-            foreach(var kvp in _timeline.PlayerTargetedStatusAnalytics ?? []) {
+            foreach(var kvp in _timeline.StatusAnalyticsWithReflects(Match)) {
                 foreach(var kvp2 in kvp.Value) {
                     addStatusToCache(kvp2.Key);
                 }
@@ -2436,6 +2436,9 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                     bool isActionSet = ((int)action.Key - CrystallineConflictMatchTimeline.ActionSetOffset) >= 0 && ((int)action.Key - CrystallineConflictMatchTimeline.UnknownId) < 0;
                     int setIndex = (int)(action.Key - CrystallineConflictMatchTimeline.ActionSetOffset);
 
+                    //reflected damage in older matches has no number of hits
+                    bool noCount = isStatus && action.Value.Casts == 0;
+
                     targetedAnalytics.TryGetValue(action.Key, out var targeted);
 
                     using var textColor = new ImRaii.ColorDisposable();
@@ -2447,7 +2450,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         ImGui.AlignTextToFramePadding();
                         if(isUnknown) {
                             ImGui.Text("UNKNOWN");
-                            ImGuiHelper.HelpMarker("This is calculated from discrepancies from the scoreboard and will includes DoTs, HoTs, reflected damage (e.g. Chiten), actions that land after the scoreboard calculates, " +
+                            ImGuiHelper.HelpMarker("This is calculated from discrepancies from the scoreboard and will includes DoTs, HoTs, reflected damage when two enemies could have reflected it, actions that land after the scoreboard calculates, " +
                                 "sources of damage/healing that the server does not tell the client about and data missing from incomplete match recordings." +
                                 "\n\nRESEARCH NOTES: " +
                                 "\n* Sacred Claim heals are attributed to the targeted players on the scoreboard. " +
@@ -2490,12 +2493,12 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown) {
+                        if(!isUnknown && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.Casts:0}", -11f);
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown && !isMedkit) {
+                        if(!isUnknown && !isMedkit && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.Targets:0}", -11f);
                             bool show(ActionAnalytics x) {
                                 return x.Hits != 0;
@@ -2507,7 +2510,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown && !isMedkit) {
+                        if(!isUnknown && !isMedkit && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageTargets:0.0}", -11f);
                             bool show(ActionAnalytics x) {
                                 return x.Hits != 0;
@@ -2533,7 +2536,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown && !isMedkit) {
+                        if(!isUnknown && !isMedkit && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageDamage:0}", -11f);
                             bool show(ActionAnalytics x) {
                                 return x.Damage != 0;
@@ -2557,7 +2560,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown) {
+                        if(!isUnknown && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageHeal:0}", -11f);
                             if(!isMedkit) {
                                 bool show(ActionAnalytics x) {
@@ -2583,7 +2586,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown && !isMedkit) {
+                        if(!isUnknown && !isMedkit && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageMPDrain:0}", -11f);
                             bool show(ActionAnalytics x) {
                                 return x.MPDrain != 0;
@@ -2607,7 +2610,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                         }
                     }
                     if(ImGui.TableNextColumn()) {
-                        if(!isUnknown && !isMedkit) {
+                        if(!isUnknown && !isMedkit && !noCount) {
                             ImGuiHelper.DrawNumericCell($"{action.Value.AverageMPGain:0}", -11f);
                             bool show(ActionAnalytics x) {
                                 return x.MPGain != 0;
