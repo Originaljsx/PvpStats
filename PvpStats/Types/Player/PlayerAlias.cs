@@ -65,6 +65,10 @@ public class PlayerAlias : IEquatable<PlayerAlias>, IEquatable<PvpPlayer>, IEqua
         }
     }
 
+    //first name and last initial
+    [BsonIgnore]
+    public string ShortName => LastName.Length > 0 ? $"{FirstName} {LastName[0]}." : Name;
+
     public PlayerAlias(string name, string world) {
         Name = name;
         HomeWorld = world;

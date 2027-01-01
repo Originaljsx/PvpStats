@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: a full limit gauge glows gold, like in the game.",
+  "Changelog": "* Replay: a small timeline under the player list follows the replay. Click a row to jump to it.\n* Replay: the player list shows first names and last initials.",
   "Tags": [
     "pvp",
     "statistics"

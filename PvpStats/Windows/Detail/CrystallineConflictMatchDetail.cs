@@ -87,7 +87,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     //switch to the replay tab, after clicking a time in the timeline
     private bool _openReplay;
     private Vector2? _savedReplaySize;
-    private static readonly Vector2 _defaultReplaySize = new(900, 800);
+    private static readonly Vector2 _defaultReplaySize = new(900, 900);
     private Dictionary<string, MitigationAnalytics>? _mitigation;
     private readonly Dictionary<CrystallineConflictTeamName, double> _teamMitigation = [];
     private readonly Dictionary<CrystallineConflictTeamName, double> _teamMitigationGuard = [];
@@ -124,6 +124,8 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     private readonly Dictionary<uint, string> _statusNames = [];
     private List<MatchEvent> _consolidatedEvents = [];
     private List<MatchEvent> _consolidatedEventsFiltered = [];
+    //without the search
+    private List<MatchEvent> _replayEvents = [];
     private Dictionary<Type, bool> _eventFilters = [];
     private bool _killFilter = true;
     private bool _deathFilter = true;
@@ -774,8 +776,8 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                                     CurrentTab = "Replay";
                                 }
                                 _savedReplaySize = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
-                                _replayView ??= new(Plugin, Match, _timeline);
-                                _replayView.Draw();
+                                _replayView ??= new(Plugin, Match, _timeline, ReplayWords);
+                                _replayView.Draw(_replayEvents, DrawFilterButton);
                             }
                         }
                     }
@@ -1368,10 +1370,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     }
 
     private void DrawTimeline() {
-        if(ImGui.Button("Filters")) {
-            ImGui.OpenPopup($"{Match.Id}--TimelineFilterPopup");
-        }
-        FilterPopup();
+        DrawFilterButton();
         ImGui.SameLine();
         string quickSearch = _playerFilter.SearchText;
         ImGuiHelper.SetDynamicWidth(150f, 500f, 3f);
@@ -1398,6 +1397,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             }
             _consolidatedEvents.Sort();
             SetupTimelineTeamPoints();
+            RefreshQueue.QueueDataOperation(ApplyTimelineFilters);
         }
         ImGuiHelper.HelpMarker("Affects the ordering of action events and which character snapshots are shown on hover.");
         ImGui.SameLine();
@@ -1442,7 +1442,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                             ImGui.SetTooltip("Show this moment in the replay");
                         }
                         if(ImGui.IsItemClicked()) {
-                            _replayView ??= new(Plugin, Match, _timeline);
+                            _replayView ??= new(Plugin, Match, _timeline, ReplayWords);
                             _replayView.Seek(matchEvent.Timestamp);
                             _openReplay = true;
                         }
@@ -1480,6 +1480,13 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 }
             }
         }
+    }
+
+    private void DrawFilterButton() {
+        if(ImGui.Button("Filters")) {
+            ImGui.OpenPopup($"{Match.Id}--TimelineFilterPopup");
+        }
+        FilterPopup();
     }
 
     internal void FilterPopup() {
@@ -1653,6 +1660,14 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
     }
 
+    private string SpecialEventText => Match.Arena switch {
+        CrystallineConflictMap.VolcanicHeart => "Igneous matter spews forth!",
+        CrystallineConflictMap.CloudNine => "The winds whip and churn!",
+        CrystallineConflictMap.ClockworkCastleTown => "The pneumatic parade is underway!",
+        CrystallineConflictMap.RedSands => "The desert heat intensifies!",
+        _ => "A special map event has occurred.",
+    };
+
     private void DrawEvent(GenericMatchEvent mEvent) {
         switch(mEvent.Type) {
             case CrystallineConflictMatchEvent.CrystalUnchained:
@@ -1678,24 +1693,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 }
                 break;
             case CrystallineConflictMatchEvent.SpecialEvent:
-                switch(Match.Arena) {
-                    case CrystallineConflictMap.VolcanicHeart:
-                        ImGui.Text("Igneous matter spews forth!");
-                        break;
-                    case CrystallineConflictMap.CloudNine:
-                        ImGui.Text("The winds whip and churn!");
-                        break;
-                    case CrystallineConflictMap.ClockworkCastleTown:
-                        ImGui.Text("The pneumatic parade is underway!");
-                        break;
-                    case CrystallineConflictMap.RedSands:
-                        ImGui.Text("The desert heat intensifies!");
-                        break;
-                    default:
-                        ImGui.Text("A special map event has occurred.");
-                        break;
-                }
-
+                ImGui.Text(SpecialEventText);
                 break;
             default:
                 break;
@@ -1810,6 +1808,23 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         _ => "",
     };
 
+    //text before and after the players, and without any
+    private static (string Before, string After, string Nobody) ArenaEventText(ArenaEvent mEvent) => mEvent.Kind switch {
+        ArenaEventKind.Eruption => ("", "", "The volcano erupts: bomb cores are falling."),
+        ArenaEventKind.BombCore => ("", $" picked up a bomb core (Hardcore x{mEvent.Value}).", "A bomb core was picked up."),
+        ArenaEventKind.Feathers => ("", "", "Black chocobo feathers appear: turbulence in 20s."),
+        ArenaEventKind.Turbulence => ("Turbulence: ", " caught a feather.", "Turbulence: nobody caught a feather."),
+        ArenaEventKind.PneumaticParade => ("", "", "The pneumatic parade begins."),
+        ArenaEventKind.Tsujigiri => ("The clockwork yojimbo cut ", ".", "The clockwork yojimbo struck."),
+        ArenaEventKind.Onmyojutsu => ("The clockwork onmyoji shrank ", ".", "The clockwork onmyoji gazed."),
+        ArenaEventKind.HeatWave => ("", "", "A heat wave begins: geysers at the sandpits for 40s."),
+        ArenaEventKind.Antlion => ("An antlion devoured ", ".", "An antlion rose from the sandpit and caught nobody."),
+        ArenaEventKind.Sabotender => ("A sabotender's 100,000 Needles hit ", mEvent.Value > 0 ? $" for {mEvent.Value:N0} each." : ".", "A sabotender's 100,000 Needles hit nobody."),
+        ArenaEventKind.Acutender => ("An acutender shielded ", ".", "An acutender shielded nobody."),
+        ArenaEventKind.TatamiTwist => ("A trick floor flipped under ", ".", "A trick floor flipped."),
+        _ => ("", "", ""),
+    };
+
     private void DrawEvent(ArenaEvent mEvent) {
         using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         //first player, the rest in a tooltip
@@ -1828,7 +1843,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             }
         }
         void Line(string before, string after, string nobody) {
-            if(mEvent.Players.Count == 0) {
+            if(mEvent.Players.Count == 0 || before.Length + after.Length == 0) {
                 ImGui.Text(nobody);
                 return;
             }
@@ -1842,44 +1857,8 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 ImGui.Text(after);
             }
         }
-        switch(mEvent.Kind) {
-            case ArenaEventKind.Eruption:
-                ImGui.Text("The volcano erupts: bomb cores are falling.");
-                break;
-            case ArenaEventKind.BombCore:
-                Line("", $" picked up a bomb core (Hardcore x{mEvent.Value}).", "A bomb core was picked up.");
-                break;
-            case ArenaEventKind.Feathers:
-                ImGui.Text("Black chocobo feathers appear: turbulence in 20s.");
-                break;
-            case ArenaEventKind.Turbulence:
-                Line("Turbulence: ", " caught a feather.", "Turbulence: nobody caught a feather.");
-                break;
-            case ArenaEventKind.PneumaticParade:
-                ImGui.Text("The pneumatic parade begins.");
-                break;
-            case ArenaEventKind.Tsujigiri:
-                Line("The clockwork yojimbo cut ", ".", "The clockwork yojimbo struck.");
-                break;
-            case ArenaEventKind.Onmyojutsu:
-                Line("The clockwork onmyoji shrank ", ".", "The clockwork onmyoji gazed.");
-                break;
-            case ArenaEventKind.HeatWave:
-                ImGui.Text("A heat wave begins: geysers at the sandpits for 40s.");
-                break;
-            case ArenaEventKind.Antlion:
-                Line("An antlion devoured ", ".", "An antlion rose from the sandpit and caught nobody.");
-                break;
-            case ArenaEventKind.Sabotender:
-                Line("A sabotender's 100,000 Needles hit ", mEvent.Value > 0 ? $" for {mEvent.Value:N0} each." : ".", "A sabotender's 100,000 Needles hit nobody.");
-                break;
-            case ArenaEventKind.Acutender:
-                Line("An acutender shielded ", ".", "An acutender shielded nobody.");
-                break;
-            case ArenaEventKind.TatamiTwist:
-                Line("A trick floor flipped under ", ".", "A trick floor flipped.");
-                break;
-        }
+        var (before, after, nobody) = ArenaEventText(mEvent);
+        Line(before, after, nobody);
     }
 
     private void DrawEvent(KeyActionEvent mEvent) {
@@ -1936,7 +1915,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
         }
     }
 
-    private void DrawEvent(CombinedActionEvent mEvent) {
+    private static List<PlayerAlias> AffectedPlayers(CombinedActionEvent mEvent) {
         List<PlayerAlias> affectedPlayers = [];
         bool includeSelf = mEvent.ActionId == (uint)LimitBreak.SouthernCross
             || mEvent.ActionId == (uint)LimitBreak.EverlastingFlight;
@@ -1952,6 +1931,11 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 affectedPlayers.Add(affectedPlayer);
             }
         }
+        return affectedPlayers;
+    }
+
+    private void DrawEvent(CombinedActionEvent mEvent) {
+        var affectedPlayers = AffectedPlayers(mEvent);
 
         using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
 
@@ -2047,6 +2031,97 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
                 Plugin.WindowManager.DrawPlayerSnapshot(snapshot);
             }
         }
+    }
+
+    //for the list in the replay, which is too narrow for DrawEvent
+    private List<ReplayWord> ReplayWords(MatchEvent matchEvent) {
+        List<ReplayWord> words = [];
+        void Text(string text, Vector4? color = null) => words.AddRange(text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => new ReplayWord(x, color)));
+        void Player(PlayerAlias alias, bool parentheses = false) {
+            var player = _players.FirstOrDefault(x => x.Alias.Equals(alias));
+            uint icon = player?.Job is { } job ? TextureHelper.JobIcons.GetValueOrDefault(job) : 0;
+            words.Add(new(parentheses ? $"({alias.ShortName})" : alias.ShortName, GetTeamColor(player?.Team), icon));
+        }
+        void Players(List<PlayerAlias> players) {
+            Player(players[0]);
+            if(players.Count > 1) Text($"+{players.Count - 1}", ImGuiColors.DalamudGrey);
+        }
+        void Action(uint id, string name) {
+            int first = words.Count;
+            Text(name);
+            if(words.Count > first) words[first] = words[first] with { Icon = _actionIcons.GetValueOrDefault(id) };
+        }
+        void Team(CrystallineConflictTeamName? team) => Text($"Team {team}", GetTeamColor(team));
+
+        switch(matchEvent) {
+            case KnockoutEvent knockout:
+                if(knockout.KillerNameId is { } npc) {
+                    Text(_bNPCNames.GetValueOrDefault((uint)npc, ""));
+                    if(knockout.CreditedKiller != null) Player(knockout.CreditedKiller, true);
+                } else if(knockout.CreditedKiller != null) {
+                    Player(knockout.CreditedKiller);
+                } else {
+                    Text("A gentle breeze somehow");
+                }
+                Text("knocked out");
+                Player(knockout.Victim);
+                break;
+            case CombinedActionEvent limitBreak:
+                Player(limitBreak.Actor);
+                Text(limitBreak.EffectTime == null ? "ghosted" : _snapshotStyle == SnapshotStyle.Impact ? "used" : "cast");
+                Action(limitBreak.ActionId, _actionNames.GetValueOrDefault(limitBreak.ActionId, ""));
+                if(AffectedPlayers(limitBreak) is { Count: > 0 } affected) {
+                    Text("on");
+                    Players(affected);
+                }
+                if(limitBreak.EffectTime == null) words.Add(new("...", Joined: true));
+                break;
+            case KeyActionEvent keyAction:
+                Player((PlayerAlias)keyAction.Actor);
+                bool medicineKit = keyAction.Kind == KeyActionKind.MedicineKit;
+                Text(medicineKit ? "picked up" : "used");
+                Action(keyAction.ActionId, medicineKit ? "Medicine Kit" : _actionNames.GetValueOrDefault(keyAction.ActionId, ""));
+                if(keyAction.Targets.Count > 0) {
+                    Text("on");
+                    Players([.. keyAction.Targets.Select(x => (PlayerAlias)x)]);
+                }
+                string note = keyAction.Kind switch {
+                    KeyActionKind.GuardCrack => "Guard cracked",
+                    KeyActionKind.Vulnerability => AmplificationData.Statuses.TryGetValue(keyAction.StatusId, out var taken) ? $"+{taken.Bonus * 100:0}% damage taken" : "",
+                    KeyActionKind.Amplification => AmplificationData.Statuses.TryGetValue(keyAction.StatusId, out var dealt) ? $"+{dealt.Bonus * 100:0}% damage dealt" : "",
+                    _ => _statusNames.GetValueOrDefault(keyAction.StatusId, ""),
+                };
+                if(note.Length > 0) Text($"({note})", ImGuiColors.DalamudGrey);
+                break;
+            case ArenaEvent arena:
+                var (before, after, nobody) = ArenaEventText(arena);
+                if(arena.Players.Count == 0 || before.Length + after.Length == 0) {
+                    Text(nobody);
+                    break;
+                }
+                Text(before);
+                Players([.. arena.Players.Select(x => (PlayerAlias)x)]);
+                if(after == ".") words.Add(new(after, Joined: true));
+                else Text(after);
+                break;
+            case ProgressEvent { Type: 1 } progress:
+                Team(progress.Team);
+                Text("has breached the checkpoint.");
+                break;
+            case GenericMatchEvent { Type: CrystallineConflictMatchEvent.MatchEnded } when Match.MatchWinner != null:
+                Team(Match.MatchWinner);
+                Text("is victorious!");
+                break;
+            case GenericMatchEvent generic:
+                Text(generic.Type switch {
+                    CrystallineConflictMatchEvent.CrystalUnchained => "The crystal has been unchained.",
+                    CrystallineConflictMatchEvent.OvertimeCommenced => "Overtime has started.",
+                    CrystallineConflictMatchEvent.MatchEnded => "The match has ended...",
+                    _ => SpecialEventText,
+                });
+                break;
+        }
+        return words;
     }
 
     private void DrawGraphs() {
@@ -3009,8 +3084,13 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
     }
 
     private void ApplyTimelineFilters() {
+        _consolidatedEventsFiltered = FilterTimeline(_playerFilter.SearchText);
+        _replayEvents = FilterTimeline("");
+    }
+
+    private List<MatchEvent> FilterTimeline(string search) {
         List<MatchEvent> filteredList = new();
-        var playerNames = _playerFilter.SearchText.Trim().Split(",").ToList();
+        var playerNames = search.Trim().Split(",").ToList();
         foreach(var mEvent in _consolidatedEvents) {
             var type = mEvent.GetType();
             if(_eventFilters.ContainsKey(type) && !_eventFilters[type]) {
@@ -3072,7 +3152,7 @@ internal class CrystallineConflictMatchDetail : MatchDetail<CrystallineConflictM
             }
         }
         filteredList.Sort();
-        _consolidatedEventsFiltered = filteredList;
+        return filteredList;
     }
 
     private Vector4 GetTeamColor(CrystallineConflictTeamName? team) {
