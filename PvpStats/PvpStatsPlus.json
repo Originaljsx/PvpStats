@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: with Amps and vulns on, the player list shows each player's vulnerabilities.",
+  "Changelog": "* Replay: a full limit gauge glows gold, like in the game.",
   "Tags": [
     "pvp",
     "statistics"

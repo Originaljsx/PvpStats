@@ -460,8 +460,26 @@ internal class CrystallineConflictReplayView {
         return index < 0 ? null : track.LimitGauge[index].Percent / 100f;
     }
 
-    //brighter when full
-    private static uint LimitGaugeColor(float gauge) => gauge >= 1f ? 0xFF4FE3FF : 0xFF1E8CDC;
+    //orange, yellow, orange, from the full gauge in ui/uld/LimitBreak.uld
+    private static readonly uint[] FullGauge = [0xFF0D7FFF, 0xFF12D1FF, 0xFF18FFFF, 0xFF12D1FF, 0xFF0D7FFF];
+
+    //2px high, or 3px with a glow once it's full
+    private static void DrawLimitGauge(ImDrawListPtr drawList, Vector2 min, float width, float gauge) {
+        if(gauge < 1f) {
+            drawList.AddRectFilled(min, min + new Vector2(width * gauge, 2f), 0xFF1E8CDC);
+            return;
+        }
+        min.Y -= 0.5f;
+        Vector2 max = min + new Vector2(width, 3f);
+        for(float spread = 4f; spread >= 1f; spread--) {
+            drawList.AddRectFilled(min - new Vector2(spread), max + new Vector2(spread), 0x301EA5FF, spread);
+        }
+        float part = width / (FullGauge.Length - 1);
+        for(int i = 0; i < FullGauge.Length - 1; i++) {
+            uint from = FullGauge[i], to = FullGauge[i + 1];
+            drawList.AddRectFilledMultiColor(new(min.X + i * part, min.Y), new(min.X + (i + 1) * part, max.Y), from, to, to, from);
+        }
+    }
 
     public void Seek(DateTime at) => _time = Math.Clamp((float)(at - _start).TotalSeconds, _begin, _end);
 
@@ -725,7 +743,7 @@ internal class CrystallineConflictReplayView {
                 Vector2 barMin = point + new Vector2(-width / 2f, -radius - 9f - gaugeHeight);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 8f + gaugeHeight), 0xD0000000);
                 if(gauge is { } filled) {
-                    drawList.AddRectFilled(barMin + new Vector2(0, 8f), barMin + new Vector2(width * filled, 10f), LimitGaugeColor(filled));
+                    DrawLimitGauge(drawList, barMin + new Vector2(0, 8f), width, filled);
                 }
                 float hp = Math.Clamp(sample.Hp / (float)track.MaxHp, 0, 1);
                 drawList.AddRectFilled(barMin, barMin + new Vector2(width * hp, 4.5f), color);
@@ -747,7 +765,7 @@ internal class CrystallineConflictReplayView {
                 float width = radius * 2.6f;
                 Vector2 barMin = point + new Vector2(-width / 2f, -radius - 6f);
                 drawList.AddRectFilled(barMin - new Vector2(1), barMin + new Vector2(width + 1, 3f), 0xD0000000);
-                drawList.AddRectFilled(barMin, barMin + new Vector2(width * kept, 2f), LimitGaugeColor(kept));
+                DrawLimitGauge(drawList, barMin, width, kept);
             }
             if(_showNames || marked) {
                 string name = dead && !gone ? $"{ShortName(track.Alias)} (KO)" : ShortName(track.Alias);
@@ -1392,7 +1410,7 @@ internal class CrystallineConflictReplayView {
                 var gauge = LimitGaugeOf(track);
                 drawList.AddRectFilled(new(left, barTop), new(right, barTop + (gauge != null ? 10f : 7f)), 0xB0000000);
                 if(gauge is { } filled) {
-                    drawList.AddRectFilled(new(left, barTop + 8f), new(left + barWidth * filled, barTop + 10f), LimitGaugeColor(filled));
+                    DrawLimitGauge(drawList, new(left, barTop + 8f), barWidth, filled);
                 }
                 drawList.AddRectFilled(new(left, barTop), new(left + barWidth * Math.Clamp(sample.Hp / (float)track.MaxHp, 0, 1), barTop + 4.5f), ImGui.GetColorU32(teamColor));
                 if(sample.Shield > 0) {
@@ -1402,7 +1420,7 @@ internal class CrystallineConflictReplayView {
             } else if(dead && !gone && LimitGaugeOf(track) is { } kept) {
                 float gaugeTop = origin.Y + rowHeight - 13f * ImGuiHelpers.GlobalScale + 8f;
                 drawList.AddRectFilled(new(left, gaugeTop), new(right, gaugeTop + 2f), 0xB0000000);
-                drawList.AddRectFilled(new(left, gaugeTop), new(left + (right - left) * kept, gaugeTop + 2f), LimitGaugeColor(kept));
+                DrawLimitGauge(drawList, new(left, gaugeTop), right - left, kept);
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
             var mouse = ImGui.GetIO().MousePos;
