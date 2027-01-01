@@ -194,7 +194,7 @@ internal class CrystallineConflictReplayView {
         _leftTeam = match.LocalPlayerTeam?.TeamName ?? CrystallineConflictTeamName.Astra;
         _rightTeam = _leftTeam == CrystallineConflictTeamName.Astra ? CrystallineConflictTeamName.Umbra : CrystallineConflictTeamName.Astra;
 
-        var left = match.PostMatch == null ? [] : WebsiteMatch.Left(match);
+        var left = match.PostMatch == null || timeline.MissedTheEnd() ? [] : WebsiteMatch.Left(match);
         foreach(var (alias, data) in replay.Players) {
             var player = match.Players?.FirstOrDefault(x => x.Alias.Equals(alias));
             //seen before the match started, but not in it

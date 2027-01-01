@@ -5,6 +5,7 @@ using PvpStats.Types.Event;
 using PvpStats.Types.Event.CrystallineConflict;
 using PvpStats.Types.Player;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PvpStats.Types.Match.Timeline;
 internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
@@ -52,6 +53,14 @@ internal class CrystallineConflictMatchTimeline : PvpMatchTimeline {
 
     public CrystallineConflictMatchTimeline() : base() {
 
+    }
+
+    //after a disconnect the game can send results with only some of the players, so the missing ones didn't leave
+    //progress is back at 0 then, or nothing was recorded at all. ccstats-web has the same check
+    public bool MissedTheEnd() {
+        List<ProgressEvent>?[] teams = [TeamProgress?.GetValueOrDefault(CrystallineConflictTeamName.Astra), TeamProgress?.GetValueOrDefault(CrystallineConflictTeamName.Umbra)];
+        return teams.Append(CrystalPosition).All(x => x is not { Count: > 1 })
+            || teams.Any(x => x is { Count: > 1 } && x.MaxBy(y => y.Timestamp)!.Points == 0 && x.Any(y => y.Points > 0));
     }
 
     public Dictionary<string, Dictionary<uint, FlattenedActionAnalytics>>? SummarizePlayerAnalytics(CrystallineConflictMatch match) {
