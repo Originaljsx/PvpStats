@@ -44,8 +44,8 @@ public static class ReplayStatusData {
         (1344, null), //Heavy
     ];
 
-    //raise the damage a player deals or takes, in the order they're shown. off by default
-    public static readonly uint[] Amplification = [
+    //raise the damage a player takes, in the order they're shown. off by default
+    public static readonly uint[] Vulnerability = [
         3085, //Miracle of Nature
         3154, //Chain Saw
         3053, //Relentless Shrapnel
@@ -61,6 +61,10 @@ public static class ReplayStatusData {
         3242, //Monomachy
         4099, //Noxious Gnash
         3177, //Life of the Dragon
+    ];
+    //the same, with the ones that raise the damage a player deals
+    public static readonly uint[] Amplification = [
+        ..Vulnerability,
         3105, //Celestial River
         3145, //Heroes' Fantasia
         3139, //Frontline March

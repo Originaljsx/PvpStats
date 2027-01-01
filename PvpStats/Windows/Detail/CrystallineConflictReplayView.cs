@@ -735,7 +735,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddRectFilled(barMin + new Vector2(0, 5f), barMin + new Vector2(width * Math.Clamp(sample.Mp / 10000f, 0, 1), 7f), 0xFFC5D322);
                 //above the bar, from its left edge
                 float signs = _showSigns ? DrawSigns(drawList, track, barMin - new Vector2(1f, 2f), iconHeight) : 0;
-                DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track, _showAmplification));
+                DrawIconRow(drawList, barMin + new Vector2(signs - 1f, -2f), iconHeight, MathF.Max(8f, 0.65f * iconHeight / ImGuiHelpers.GlobalScale), IconsOver(track, ReplayStatusData.Amplification));
                 //right of the bar, below the row above it
                 int use = _showUses ? ReplayCodec.IndexAt(track.Uses, _time, x => x.Time) : -1;
                 if(use >= 0) {
@@ -1143,7 +1143,7 @@ internal class CrystallineConflictReplayView {
     private static string ShortName(PlayerAlias alias) => alias.LastName.Length > 0 ? $"{alias.FirstName} {alias.LastName[0]}." : alias.Name;
 
     //texture, width / height, seconds left
-    private List<(uint Icon, float Aspect, float Left)> IconsOver(Track track, bool amplification = false) {
+    private List<(uint Icon, float Aspect, float Left)> IconsOver(Track track, uint[] amplification) {
         const float statusAspect = 0.75f;
         List<(uint, float, float)> icons = [];
         if(_showStatuses) {
@@ -1158,9 +1158,8 @@ internal class CrystallineConflictReplayView {
                 if(active.FindLast(x => x.Id == id) is { } status) icons.Add((_statusIcons[id], statusAspect, Math.Min(status.Until - _time, seconds ?? float.MaxValue)));
             }
         }
-        //not in the list, where they would leave no room for the name
-        if(amplification) {
-            foreach(uint id in ReplayStatusData.Amplification) {
+        if(_showAmplification) {
+            foreach(uint id in amplification) {
                 if(id == ReplayStatusData.MiracleOfNature && _showStatuses) continue;
                 if(track.Statuses.FindLast(x => x.Id == id && _time >= x.Start && _time < x.End + (float)ReplayRecorder.Interval) is not { } status || _statusIcons[id] == 0) continue;
                 icons.Add((_statusIcons[id] + (uint)Math.Max(0, status.Stacks - 1), statusAspect, ReplayStatusData.SecondsLeft(status, _time)));
@@ -1371,7 +1370,8 @@ internal class CrystallineConflictReplayView {
             uint textColor = track.Local ? ImGui.GetColorU32(_plugin.Configuration.Colors.CCLocalPlayer) : (dead ? 0xFF909090 : 0xFFFFFFFF);
             string hpText = gone ? "Left" : dead ? "KO" : $"{sample.Hp / 1000f:0.0}k";
             float hpLeft = right - ImGui.CalcTextSize(hpText).X;
-            var icons = dead ? [] : IconsOver(track);
+            //only these, all the amplifications would leave no room for the name
+            var icons = dead ? [] : IconsOver(track, ReplayStatusData.Vulnerability);
             float iconHeight = 18f * ImGuiHelpers.GlobalScale;
             //the HP's width changes, the icon stays in place
             float guardRight = right - ImGui.CalcTextSize("00.0k").X - 4f;

@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Replay: the player list shows when a Paladin's Guardian is up, next to Guard.",
+  "Changelog": "* Replay: with Amps and vulns on, the player list shows each player's vulnerabilities.",
   "Tags": [
     "pvp",
     "statistics"
