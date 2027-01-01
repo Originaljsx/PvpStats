@@ -342,6 +342,12 @@ internal class CrystallineConflictMatchManager : IDisposable {
                         }
                     }
                 }
+            } else if(type == (uint)ActorControlCategory.DirectorUpdate && amount == TrickFloorTrack.Command && _currentMatch?.Arena == CrystallineConflictMap.ClockworkCastleTown) {
+                //effectSourceEntityId is which mat, and source is its new state
+                Plugin.Log2.Debug($"trick floor: mat {effectSourceEntityId} state 0x{source:X}");
+                if(_replayRecorder is { } recorder && !_currentMatch.IsCompleted) {
+                    recorder.AddTrickFloorState(effectSourceEntityId, source, (float)(now - recorder.Start).TotalSeconds);
+                }
             } else if(type == (uint)ActorControlCategory.ArenaPickup && source == GoldPileData.PickupSource) {
                 if(_replayRecorder is { } recorder && !(_currentMatch?.IsCompleted ?? true) && _plugin.ObjectTable.SearchByEntityId(sourceEntityId) is IPlayerCharacter taker) {
                     var world = _plugin.DataManager.GetExcelSheet<World>().GetRow(taker.HomeWorld.RowId).Name.ToString();
@@ -878,6 +884,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
 #endif
         _scoreboardPayloadReceived = true;
         if(_replayRecorder != null) Plugin.Log2.Information(_replayRecorder.DescribeLimitGauges());
+        if(_replayRecorder?.DescribeTrickFloors() is { } trickFloors) Plugin.Log2.Information(trickFloors);
         if(_replayRecorder?.DescribeGold() is { } gold) Plugin.Log2.Information(gold);
 
         CrystallineConflictResultsPacket resultsPacket;
@@ -906,6 +913,7 @@ internal class CrystallineConflictMatchManager : IDisposable {
 #endif
         _scoreboardPayloadReceived = true;
         if(_replayRecorder != null) Plugin.Log2.Information(_replayRecorder.DescribeLimitGauges());
+        if(_replayRecorder?.DescribeTrickFloors() is { } trickFloors) Plugin.Log2.Information(trickFloors);
         if(_replayRecorder?.DescribeGold() is { } gold) Plugin.Log2.Information(gold);
 
         CrystallineConflictResultsPacket resultsPacket;

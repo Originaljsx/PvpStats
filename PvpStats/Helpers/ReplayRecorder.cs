@@ -53,6 +53,7 @@ internal class ReplayRecorder {
     private readonly List<ReplayElixir> _elixirs = [];
     //player alias -> the Standard-issue Elixir they are casting
     private readonly Dictionary<string, ReplayElixir> _drinking = [];
+    private readonly TrickFloorTrack _trickFloors = new();
     private readonly ReplaySignTracker _signs = new();
     //player alias -> actions they used
     private readonly Dictionary<string, MemoryStream> _uses = [];
@@ -173,6 +174,22 @@ internal class ReplayRecorder {
         }
     }
 
+    /// <summary>A trick floor changed state. It is only known by its number here.</summary>
+    public void AddTrickFloorState(uint mat, uint state, float time) {
+        lock(_lock) {
+            _trickFloors.Add(mat, state, time);
+        }
+    }
+
+    private List<ReplayMarker> Flips() => _markers.Where(x => x.Kind == ReplayMarkerKind.Flip).ToList();
+
+    public string? DescribeTrickFloors() {
+        lock(_lock) {
+            var flips = Flips();
+            return flips.Count == 0 ? null : _trickFloors.Describe([.. flips.Select(x => (x.Start, x.X, x.Z))]);
+        }
+    }
+
     /// <summary>
     /// An arena NPC is casting. Each cast is kept once, where it was last seen: one that has
     /// just moved is still in its old place when the cast begins.
@@ -288,6 +305,9 @@ internal class ReplayRecorder {
     public ReplayRecording Snapshot() {
         lock(_lock) {
             ReplayRecording recording = new() { Start = Start };
+            var flips = Flips();
+            var floors = _trickFloors.Match([.. flips.Select(x => (x.Start, x.X, x.Z))]);
+            for(int i = 0; i < flips.Count; i++) (flips[i].SteppedOn, flips[i].Triggered) = floors[i];
             AssignGold();
             foreach(var (alias, track) in _players) {
                 track.Writer.Flush();
@@ -307,6 +327,7 @@ internal class ReplayRecorder {
             recording.Pickups = [.. _pickups];
             recording.Markers = [.. _markers.Select(x => new ReplayMarker {
                 Kind = x.Kind, Id = x.Id, Start = x.Start, End = x.End, X = x.X, Z = x.Z, Path = x.Path == null ? null : [.. x.Path], Player = x.Player,
+                SteppedOn = x.SteppedOn, Triggered = x.Triggered,
             })];
             recording.Guards = [.. _guards.Select(x => new ReplayGuard { Player = x.Player, Start = x.Start, Cracked = x.Cracked, End = x.End })];
             recording.Statuses = _statuses.Copy();
