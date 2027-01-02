@@ -128,7 +128,7 @@ internal class CrystallineConflictReplayView {
     //status id -> icon
     private readonly Dictionary<uint, uint> _statusIcons = [];
     //icon -> tooltip
-    private readonly Dictionary<uint, string> _iconTips = [];
+    private readonly Dictionary<uint, (string Name, string Tip)> _iconTips = [];
     private readonly bool _hasStatuses;
     //by sign
     private readonly uint[] _signIcons = new uint[ReplaySignTracker.Count];
@@ -295,7 +295,7 @@ internal class CrystallineConflictReplayView {
         }
         uint StatusIcon(uint id) {
             if(_plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id) is not { } status) return 0;
-            _iconTips[status.Icon] = $"{status.Name.ExtractText()}: {status.Description.ExtractText()}";
+            _iconTips[status.Icon] = (status.Name.ExtractText(), ReplayStatusData.Tips.GetValueOrDefault(id) ?? status.Description.ExtractText());
             return status.Icon;
         }
         _windIcon = StatusIcon(ArenaEventData.BlackfeatherBoost);
@@ -306,10 +306,10 @@ internal class CrystallineConflictReplayView {
         foreach(var (id, _) in ReplayStatusData.Statuses) _statusIcons[id] = StatusIcon(id);
         _statusIcons[ReplayStatusData.SwiftSprint] = StatusIcon(ReplayStatusData.SwiftSprint);
         uint hardcore = _statusIcons[ReplayStatusData.Hardcore] = StatusIcon(ReplayStatusData.Hardcore);
-        for(uint i = 1; i < ReplayStatusData.HardcoreStacks; i++) _iconTips[hardcore + i] = _iconTips.GetValueOrDefault(hardcore, "");
+        for(uint i = 1; i < ReplayStatusData.HardcoreStacks; i++) _iconTips[hardcore + i] = _iconTips.GetValueOrDefault(hardcore);
         foreach(uint id in ReplayStatusData.Amplification) {
             uint icon = _statusIcons[id] = StatusIcon(id);
-            for(uint i = 1; i < ReplayStatusData.MaxStacks.GetValueOrDefault(id, 1); i++) _iconTips[icon + i] = _iconTips.GetValueOrDefault(icon, "");
+            for(uint i = 1; i < ReplayStatusData.MaxStacks.GetValueOrDefault(id, 1); i++) _iconTips[icon + i] = _iconTips.GetValueOrDefault(icon);
         }
         //older matches only have Miracle of Nature
         _hasAmplification = (replay.Statuses ?? []).Exists(x => x.Id != ReplayStatusData.MiracleOfNature && ReplayStatusData.Amplification.Contains(x.Id));
@@ -331,7 +331,7 @@ internal class CrystallineConflictReplayView {
         _kitIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Elixir)?.Icon ?? 0;
         _guardActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guard)?.Icon ?? 0;
         _guardianActionIcon = _plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)Types.Action.KeyAction.Guardian)?.Icon ?? 0;
-        _iconTips[_kitIcon] = "Standard-issue Elixir: Restores HP and MP to maximum when the cast finishes.";
+        _iconTips[_kitIcon] = ("Standard-issue Elixir", "Restores your HP and MP to maximum. Casting will be interrupted when damage is taken.");
         var pickups = (replay.Pickups ?? []).OrderBy(x => x.Time).ToList();
         var arena = MatchHelper.GetArena(match.TerritoryId);
         if(arena != null) {
@@ -898,7 +898,7 @@ internal class CrystallineConflictReplayView {
             drawList.AddCircleFilled(point, r, fill, 20);
             drawList.AddCircle(point, r, 0xFF000000, 20, 1.5f);
             if(text != null) Label(point, text);
-            if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(tip);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) ImGui.SetTooltip(ImGuiHelper.WrappedString(tip, 400f));
         }
 
         //dot if there's no picture, otherwise only the text
@@ -908,14 +908,14 @@ internal class CrystallineConflictReplayView {
                 return;
             }
             if(text != null) Label(point, text);
-            if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(r, 2f * zoom)) ImGui.SetTooltip(tip);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(r, 2f * zoom)) ImGui.SetTooltip(ImGuiHelper.WrappedString(tip, 400f));
         }
 
         void Creature(ReplayMarkerKind kind, Vector2 point, float heading, string text, string tip) {
             if(!DrawModel(drawList, kind.ToString().ToLowerInvariant(), point, heading, zoom)) {
                 Dot(point, big, 0xFF804080, text, tip);
             } else if(canvasHovered && Vector2.Distance(mouse, point) <= MathF.Max(big, 3f * zoom)) {
-                ImGui.SetTooltip(tip);
+                ImGui.SetTooltip(ImGuiHelper.WrappedString(tip, 400f));
             }
         }
 
@@ -955,7 +955,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddCircle(point, r, team | 0xFF000000, 64, thick ? 5f : 2.5f);
                 Label(point - new Vector2(0, r + 9f * scale), $"{circle.Name} {MathF.Ceiling(marker.End - _time):0}s");
             });
-            if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(circle.Tip);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(ImGuiHelper.WrappedString(circle.Tip, 400f));
         }
         foreach(var use in _limitEffects) {
             var effect = use.Effect;
@@ -976,7 +976,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddCircle(point, r, team | 0xFF000000, 64, 2.5f);
                 Label(point - new Vector2(0, r + 9f * scale), effect.Name);
             });
-            if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(effect.Tip);
+            if(canvasHovered && Vector2.Distance(mouse, point) <= r) ImGui.SetTooltip(ImGuiHelper.WrappedString(effect.Tip, 400f));
         }
         foreach(var draw in edges) draw();
 
@@ -992,7 +992,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddCircleFilled(point, r, drawn ? 0x303C45E0u : 0x803C45E0u, 32);
                 drawList.AddCircle(point, r, 0xFF3C45E0, 32, 1.5f);
                 if(canvasHovered && Vector2.Distance(mouse, point) <= r + 2f) {
-                    ImGui.SetTooltip("Geyser: hits for 15,000 and knocks back. The blue circles around it heal.");
+                    ImGui.SetTooltip(ImGuiHelper.WrappedString("Geyser\nThe force of the geyser will deal damage to and knock back any who approach its center.", 400f));
                 }
             }
         }
@@ -1000,9 +1000,9 @@ internal class CrystallineConflictReplayView {
         foreach(var (kind, position, from, to) in _creatures) {
             if(_time < from || _time > to) continue;
             var (text, tip) = kind switch {
-                ReplayMarkerKind.Antlion => ("An", "Red Sands antlion: pulls in everyone in the large circle, then Devour for 99,999 in the small one."),
-                ReplayMarkerKind.Sabotender => ("Sa", "Sabotender: 100,000 Needles, split between everyone in range."),
-                _ => ("Ac", "Acutender: a shield split between everyone in range."),
+                ReplayMarkerKind.Antlion => ("An", "Red Sands Antlion\nDrags all players in range deep into the nest, rendering them immobile before erupting from the sands to deal massive damage."),
+                ReplayMarkerKind.Sabotender => ("Sa", "Sabotender\nUnleashes 100,000 Needles upon all players in range. As the needles are split between affected players, the damage dealt to each player will change accordingly."),
+                _ => ("Ac", "Acutender\nUnleashes Therapeutic Needles upon all players in range, granting them a barrier effect. As the needles are split between affected players, the strength of the barrier granted to each player will change accordingly."),
             };
             Creature(kind, toScreen(position), 0, text, tip);
         }
@@ -1043,7 +1043,7 @@ internal class CrystallineConflictReplayView {
                 drawList.AddCircleFilled(at, r * done, done < 1f ? 0x60FFC040u : 0xC0FFE0A0u, 24);
                 drawList.AddCircle(at, r, 0xFFFFC040, 24, 1.5f);
                 if(canvasHovered && Vector2.Distance(mouse, at) <= r) {
-                    ImGui.SetTooltip("Healing circle: 15,000 HP and limit gauge for everyone in it when it fills.");
+                    ImGui.SetTooltip(ImGuiHelper.WrappedString("Sandpearl shroud\nPlayers standing in one of the small circular indicators on the ground will be granted HP recovery and a boost to the limit gauge.", 400f));
                 }
                 continue;
             }
@@ -1074,7 +1074,7 @@ internal class CrystallineConflictReplayView {
                         drawList.AddRectFilled(point - new Vector2(half, reach), point + new Vector2(half, reach), lineColor);
                     }
                     if(fuse > 0) {
-                        Thing(marker.Kind, point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Bomb core: lands in the circle after about 4s for 30,000, then about 5s later explodes for 30,000 in a line east-west and north-south across the whole arena, through walls.");
+                        Thing(marker.Kind, point, big, 0xFF2020C0, $"{MathF.Ceiling(fuse):0}", "Eruption\nThe Volcanic Heart periodically erupts, scattering self-destructing bombs across the field. Those who fail to avoid their explosive radii will take damage.");
                     }
                     break;
                 case ReplayMarkerKind.TrickFloor: {
@@ -1082,7 +1082,7 @@ internal class CrystallineConflictReplayView {
                     Vector2 corner = new(zoom * ArenaEventData.TrickFloorHalfSize);
                     drawList.AddRect(point - corner, point + corner, 0x70C8E0E8, 0, ImDrawFlags.None, 1.5f);
                     if(canvasHovered && MathF.Abs(mouse.X - point.X) <= corner.X && MathF.Abs(mouse.Y - point.Y) <= corner.Y) {
-                        ImGui.SetTooltip("Trick floor: about 5s after someone steps on it, it flips. Anyone on it is thrown and takes 30,000. It is purple for the last 3s, and red when it flips.");
+                        ImGui.SetTooltip(ImGuiHelper.WrappedString("Trick floor\nStanding upon a trick floor for too long will trigger a Tatami Twist, launching the unwitting loiterer into the air and inflicting damage.", 400f));
                     }
                     break;
                 }
@@ -1095,34 +1095,34 @@ internal class CrystallineConflictReplayView {
                     break;
                 }
                 case ReplayMarkerKind.BombOrb:
-                    Thing(marker.Kind, point, small, 0xFF30A0FF, null, "Bomb core orb: Hardcore (+5% damage a stack, 30s) and limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30A0FF, null, "Bomb core\nGrants those who acquire it the following:\nAn effect increasing damage dealt for a short time. Stacks up to 10 times.\nA boost to the limit gauge.");
                     break;
                 case ReplayMarkerKind.Feather:
                     float launch = marker.Start + ArenaEventData.FeatherSeconds - _time;
                     //no path in older recordings
                     if(marker.Path == null) break;
                     onTop.Add(() => {
-                        Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather: be on it at the launch for Blackfeather Boost and no fall damage.");
+                        Thing(marker.Kind, point, big, 0xFF303030, launch > 0 ? $"{MathF.Ceiling(launch):0}" : null, "Black chocobo feather\nGrants players the following:\nA soft landing, nullifying the typical damage taken from turbulence.\nAn effect increasing attack speed and movement speed for a short time.\nA boost to the limit gauge.");
                         if(launch <= 0 && _catches.TryGetValue(marker, out var caught)) {
                             Label(point - new Vector2(0, big + 8f), caught.Alias.ShortName, ImGui.GetColorU32(caught.Friendly ? _plugin.Configuration.Colors.CCPlayerTeam : _plugin.Configuration.Colors.CCEnemyTeam));
                         }
                     });
                     break;
                 case ReplayMarkerKind.Tornado:
-                    Thing(marker.Kind, point, big, 0xC0C0C0C0, null, "Turbulence: 15,000 a hit.", -_time * TornadoSpin);
+                    Thing(marker.Kind, point, big, 0xC0C0C0C0, null, "Twister\nStumbling into these twisters will result in damage and knockback.", -_time * TornadoSpin);
                     break;
                 case ReplayMarkerKind.SwiftOrb:
-                    onTop.Add(() => Thing(marker.Kind, point, small, 0xFF50D050, null, "Green orb: Swift Sprint for 5s."));
+                    onTop.Add(() => Thing(marker.Kind, point, small, 0xFF50D050, null, "Swift Sprint\nGreatly increases player movement speed."));
                     break;
                 case ReplayMarkerKind.Gold:
-                    Thing(marker.Kind, point, small, 0xFF30D8F0, null, "Pile of gold: limit gauge.");
+                    Thing(marker.Kind, point, small, 0xFF30D8F0, null, "Pile of gold\nPlayers who get their hands on a pile of gold will enjoy a boost to the limit gauge.");
                     break;
                 default:
                     //hide until they start moving
                     if(Vector2.Distance(MarkerPosition(marker), new(marker.X, marker.Z)) < 3f) break;
                     var (text, tip) = marker.Kind switch {
-                        ReplayMarkerKind.Yojimbo => ("Yo", "Clockwork yojimbo: Tsujigiri, about 100,000."),
-                        _ => ("On", "Clockwork onmyoji: its gaze shrinks you for 15s. You are slower, deal about 90% less damage and take about 90% more."),
+                        ReplayMarkerKind.Yojimbo => ("Yo", "Clockwork Yojimbo\nObliterates its surroundings with strong physical damage upon arriving in the vicinity of the centerpoint, checkpoints, and goals."),
+                        _ => ("On", "Clockwork Onmyoji\nThose unfortunate enough to meet its gaze will be greatly shrunk in size and suffer the following effects:\nSlower movement and lower inflicted damage.\nIncreased damage taken."),
                     };
                     Creature(marker.Kind, point, MarkerHeading(marker), text, tip);
                     break;
@@ -1349,12 +1349,12 @@ internal class CrystallineConflictReplayView {
         if(heat >= 0) {
             icon = _heatWaveIcon;
             left = $"{MathF.Ceiling(_heatWaves[heat] + ArenaEventData.HeatWaveLength - _time):0}s";
-            tip = "Heat Wave: everyone takes 5,000 every 3s.";
+            tip = "Heat waves\nHeat waves atop the Red Sands will deal damage over time to all competitors.";
         } else if(wind >= 0) {
             icon = _windIcon;
             float launch = _winds[wind] + ArenaEventData.FeatherSeconds - _time;
             left = launch > 0 ? $"Launch {MathF.Ceiling(launch):0}s" : $"Tornadoes {MathF.Ceiling(launch + ArenaEventData.TornadoSeconds):0}s";
-            tip = launch > 0 ? "Turbulence: everyone is launched into the air. Be on a feather for Blackfeather Boost and no fall damage." : "Turbulence: the tornadoes hit for 15,000.";
+            tip = launch > 0 ? "Turbulence\nPlayers cast up into the air by turbulence will take damage upon being returned unceremoniously to the ground.\nBlack chocobo feathers grant a soft landing, nullifying the typical damage taken from turbulence.\nThose who do not wish to go flying can negate the effects of turbulence by using Guard." : "Twister\nStumbling into these twisters will result in damage and knockback.";
         } else {
             return;
         }
@@ -1369,7 +1369,7 @@ internal class CrystallineConflictReplayView {
         drawList.AddText(position, 0xFFFFFFFF, left);
         var mouse = ImGui.GetIO().MousePos;
         if(canvasHovered && mouse.X >= min.X && mouse.X <= min.X + iconSize.X && mouse.Y >= min.Y && mouse.Y <= position.Y + textSize.Y) {
-            ImGui.SetTooltip(tip);
+            ImGui.SetTooltip(ImGuiHelper.WrappedString(tip, 400f));
         }
     }
 
@@ -1447,7 +1447,7 @@ internal class CrystallineConflictReplayView {
             }
             DrawIconRow(drawList, new(iconsLeft, origin.Y + iconHeight), iconHeight, 12f, icons);
             var mouse = ImGui.GetIO().MousePos;
-            void DrawCooldown(string name, uint actionIcon, List<(float Start, float End)> cooldowns, float iconRight) {
+            void DrawCooldown(string name, string tip, uint actionIcon, List<(float Start, float End)> cooldowns, float iconRight) {
                 float cooldown = cooldowns.Find(x => _time >= x.Start && _time < x.End) is { End: > 0 } used ? used.Start + ReplayStatusData.Cooldown - _time : 0;
                 bool cooling = !dead && cooldown > 0;
                 Vector2 min = new(iconRight - iconHeight, origin.Y), max = new(iconRight, origin.Y + iconHeight);
@@ -1455,17 +1455,17 @@ internal class CrystallineConflictReplayView {
                 if(cooling) DrawIconSeconds(drawList, min.X, max, 12f, cooldown);
                 if(hovered && mouse.X >= min.X && mouse.X < max.X && mouse.Y <= max.Y + 3f) {
                     string state = gone ? "Left the match." : dead ? "Knocked out." : cooling ? $"{SecondsText(cooldown)}s left." : "Ready.";
-                    ImGuiHelper.WrappedTooltip($"{name} cooldown: {name} can be used every {ReplayStatusData.Cooldown:0}s. A knockout resets it. {state}");
+                    ImGuiHelper.WrappedTooltip($"{name} cooldown: {state}\n{tip}");
                 }
             }
-            if(showGuard) DrawCooldown("Guard", _guardActionIcon, track.GuardCooldowns!, guardRight);
-            if(showGuardian) DrawCooldown("Guardian", _guardianActionIcon, track.GuardianCooldowns!, guardianRight);
+            if(showGuard) DrawCooldown("Guard", ReplayStatusData.GuardTip, _guardActionIcon, track.GuardCooldowns!, guardRight);
+            if(showGuardian) DrawCooldown("Guardian", ReplayStatusData.GuardianTip, _guardianActionIcon, track.GuardianCooldowns!, guardianRight);
             if(hovered && mouse.Y <= origin.Y + iconHeight + 3f) {
                 float x = iconsLeft;
                 foreach(var (statusIcon, aspect, seconds) in icons) {
                     float next = x + aspect * iconHeight + 1f;
-                    if(mouse.X >= x && mouse.X < next && _iconTips.TryGetValue(statusIcon, out string? tip)) {
-                        ImGuiHelper.WrappedTooltip($"{tip} {SecondsText(seconds)}s left.");
+                    if(mouse.X >= x && mouse.X < next && _iconTips.TryGetValue(statusIcon, out var tip)) {
+                        ImGuiHelper.WrappedTooltip($"{tip.Name}: {SecondsText(seconds)}s left.\n{tip.Tip}");
                     }
                     x = next;
                 }

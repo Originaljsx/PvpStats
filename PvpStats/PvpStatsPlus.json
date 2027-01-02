@@ -6,7 +6,7 @@
   "InternalName": "PvpStatsPlus",
   "RepoUrl": "https://github.com/Originaljsx/PvpStats",
   "ApplicableVersion": "any",
-  "Changelog": "* Actions: damage reflected by Nebula, Chiten and Wreath of Ice has its own row instead of being under Unknown. In matches you already have, it stays under Unknown if the enemy team had more than one Gunbreaker, Samurai or Black Mage.",
+  "Changelog": "* Replay: the tooltips of abilities, statuses and arena events use the official descriptions, with their numbers.",
   "Tags": [
     "pvp",
     "statistics"

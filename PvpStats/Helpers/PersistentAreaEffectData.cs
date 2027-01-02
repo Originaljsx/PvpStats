@@ -47,15 +47,15 @@ public static class PersistentAreaEffectData {
     //the rest stand in the middle of their circle
     public static bool FillsCircle(string model) => model is "mesotes" or "doton" or "saltpuddle";
 
-    private static readonly Circle Mesotes = new("Mesotes", 5f, 15.1f, 3118, "Mesotes: the sage's party takes no damage inside, except from enemies with Lype. Enemies inside get Lype, damage over time. The sage can move it once.");
+    private static readonly Circle Mesotes = new("Mesotes", 5f, 15.1f, 3118, "Mesotes\nParty members inside: Negates all damage from enemies who are not under the effect of Lype.\nEnemies inside: Lype, damage over time with a potency of 9,000.\nThe barrier can be relocated once before its effect expires.");
 
     public static readonly Dictionary<uint, Circle> Circles = new() {
         { (uint)LimitBreak.Mesotes, Mesotes },
         { (uint)LimitBreak.Mesotes2, Mesotes },
-        { (uint)LimitBreak.AdventOfChocobastion, new("Chocobastion", 8f, 15.1f, 4116, "Chocobastion: the pictomancer's party takes 25% less damage and gets 25% more from healing inside.") },
-        { SummonSeraph, new("Seraph", 15f, 18.9f, 3095, "Seraph: the scholar's party gets 10% more from healing actions inside. Seraph also casts Seraphic Veil on party members within 30 yalms.") },
-        { BishopAutoturret, new("Bishop", 5f, 9.45f, 3155, "Bishop Autoturret: about every 2 seconds it hits enemies inside and gives the machinist's party members inside a barrier.") },
-        { Doton, new("Doton", 5f, 10.1f, 3187, "Doton: damages enemies who enter. The ninja takes 15% less damage inside.") },
-        { SaltedEarth, new("Salted Earth", 5f, 10.1f, 3036, "Salted Earth: damage over time to enemies inside. The dark knight recovers HP and takes 20% less damage inside. Salt and Darkness hits and binds enemies in it.") },
+        { (uint)LimitBreak.AdventOfChocobastion, new("Chocobastion", 8f, 15.1f, 4116, "Chocobastion\nReduces damage taken by 25% while increasing HP recovered by healing actions by 25% for self and all party members within the area.") },
+        { SummonSeraph, new("Seraph", 15f, 18.9f, 3095, "Seraph\nAutomatically casts Seraphic Veil on party members within 30 yalms.\nAutomatically grants Seraphic Illumination to party members within 15 yalms.\nSeraphic Illumination Effect: Increases HP recovery via healing actions on self by 10%") },
+        { BishopAutoturret, new("Bishop", 5f, 9.45f, 3155, "Bishop Autoturret\nDeploys an area of effect battle turret which will deliver auto-attacks to enemies within range with a potency of 8,000.\nAdditional Effect: Creates a barrier that absorbs damage equivalent to a heal of 8,000 potency") },
+        { Doton, new("Doton", 5f, 10.1f, 3187, "Doton\nCreates a patch of corrupted earth, dealing damage with a potency of 3,000 to any enemies who enter.\nReduces the ninja's damage taken by 15% while standing in the patch.") },
+        { SaltedEarth, new("Salted Earth", 5f, 10.1f, 3036, "Salted Earth\nCreates a patch of salted earth, dealing unaspected damage over time to any enemies inside.\nPotency: 5,000\nAdditional Effect: Gradually restores the dark knight's HP and reduces damage taken by 20% while standing in the patch") },
     };
 }
